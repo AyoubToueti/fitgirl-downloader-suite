@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,12 +8,14 @@
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="popup.css">
 </head>
+
 <body>
   <div class="popup-container">
     <header class="popup-header">
       <h1>FitGirl Downloader<span class="popup-subtitle">Download manager</span></h1>
       <div class="popup-header-actions">
-        <button class="popup-icon-btn" id="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme"></button>
+        <button class="popup-icon-btn" id="theme-toggle" type="button" aria-label="Toggle theme"
+          title="Toggle theme"></button>
         <span class="popup-state"><i class="popup-dot"></i><span id="popup-state-text">Running</span></span>
       </div>
     </header>
@@ -103,7 +106,16 @@
           <span>Browser downloads API (direct)</span>
         </label>
       </div>
-      <p class="settings-hint" id="dl-method-status">Hand-off lets external download manager hooks (e.g. FDM) intercept.</p>
+      <p class="settings-hint" id="dl-method-status">Hand-off lets external download manager hooks (e.g. FDM) intercept.
+      </p>
+    </section>
+
+    <section class="popup-settings">
+      <label class="ui-mode-option toggle-option">
+        <span>Darken paste page</span>
+        <input type="checkbox" id="host-theme-toggle" class="toggle-input">
+      </label>
+      <p class="settings-hint" id="host-theme-status">Darkens paste.fitgirl-repacks.site to match the extension theme.</p>
     </section>
 
     <div class="popup-failed-list" id="failed-list" style="display: none;">
@@ -128,4 +140,5 @@
   <script src="../shared/dialog.js"></script>
   <script src="popup.js"></script>
 </body>
+
 </html>

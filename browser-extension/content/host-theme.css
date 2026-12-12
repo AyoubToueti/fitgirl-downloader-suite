@@ -1,0 +1,368 @@
+/* content/host-theme.css
+   Dark theme for the paste.fitgirl-repacks.site host page (PrivateBin 1.6.2,
+   Bootstrap 3.4.1). Injected at document_start so the first paint is already
+   dark and the page never flashes white.
+
+   Scoped to :root[data-fg-host="dark"], which the early script sets before
+   first paint (and which shared/theme.js keeps in sync with the popup). The
+   extension's own panel keeps using its tokens in shared/tokens.css; only the
+   host page is restyled here. PrivateBin hardcodes Bootstrap 3 colours, so
+   these are explicit overrides rather than variable swaps. */
+
+:root[data-fg-host="dark"] {
+  color-scheme: dark;
+}
+
+/* Minimal no-JS fallback: if the early script never runs (JS disabled or
+   blocked) still avoid a white flash on a dark OS. The full palette below is
+   only applied once the attribute exists. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-fg-host]) body {
+    background-color: #16191d !important;
+    color: #e6e9ec !important;
+  }
+}
+
+/* ---------- Page canvas ---------- */
+
+:root[data-fg-host="dark"] body {
+  background-color: #16191d;
+  color: #e6e9ec;
+}
+
+/* ---------- Links ---------- */
+
+:root[data-fg-host="dark"] a {
+  color: #5b9bd5;
+}
+
+:root[data-fg-host="dark"] a:hover,
+:root[data-fg-host="dark"] a:focus {
+  color: #74ade0;
+}
+
+/* ---------- Navbar (Bootstrap 3 .navbar-default) ---------- */
+
+:root[data-fg-host="dark"] .navbar-default {
+  background-color: #1b1f24;
+  border-color: #2b3037;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-brand,
+:root[data-fg-host="dark"] .navbar-default .navbar-text {
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > li > a {
+  color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > li > a:hover,
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > li > a:focus,
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > .open > a {
+  color: #e6e9ec;
+  background-color: #22262c;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-toggle {
+  border-color: #3a4048;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-toggle:hover,
+:root[data-fg-host="dark"] .navbar-default .navbar-toggle:focus {
+  background-color: #22262c;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-toggle .icon-bar {
+  background-color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-collapse,
+:root[data-fg-host="dark"] .navbar-default .navbar-form {
+  border-color: #2b3037;
+}
+
+/* ---------- Form controls ---------- */
+
+:root[data-fg-host="dark"] .form-control,
+:root[data-fg-host="dark"] textarea,
+:root[data-fg-host="dark"] input[type="text"],
+:root[data-fg-host="dark"] input[type="password"],
+:root[data-fg-host="dark"] input[type="search"] {
+  background-color: #1b1f24;
+  border-color: #3a4048;
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .form-control::placeholder {
+  color: #7b828b;
+}
+
+:root[data-fg-host="dark"] .form-control:focus {
+  border-color: #5b9bd5;
+  box-shadow: 0 0 0 2px rgba(91, 155, 213, 0.25);
+}
+
+/* ---------- Buttons ---------- */
+
+:root[data-fg-host="dark"] .btn-default {
+  background-color: #1b1f24;
+  border-color: #3a4048;
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .btn-default:hover,
+:root[data-fg-host="dark"] .btn-default:focus {
+  background-color: #22262c;
+  border-color: #4a515a;
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] .btn-primary {
+  background-color: #2f6fb5;
+  border-color: #285f9c;
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] .btn-primary:hover,
+:root[data-fg-host="dark"] .btn-primary:focus {
+  background-color: #285f9c;
+  border-color: #1f4d80;
+}
+
+/* ---------- Dropdowns ---------- */
+
+:root[data-fg-host="dark"] .dropdown-menu {
+  background-color: #1b1f24;
+  border-color: #2b3037;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-fg-host="dark"] .dropdown-menu > li > a {
+  color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] .dropdown-menu > li > a:hover,
+:root[data-fg-host="dark"] .dropdown-menu > li > a:focus {
+  background-color: #22262c;
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .dropdown-menu > li > label,
+:root[data-fg-host="dark"] .dropdown-menu > li > div {
+  color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] .dropdown-menu .divider {
+  background-color: #2b3037;
+}
+
+/* ---------- Tabs ---------- */
+
+:root[data-fg-host="dark"] .nav-tabs {
+  border-bottom-color: #2b3037;
+}
+
+:root[data-fg-host="dark"] .nav-tabs > li > a {
+  color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] .nav-tabs > li > a:hover {
+  background-color: #22262c;
+  border-color: #2b3037;
+}
+
+:root[data-fg-host="dark"] .nav-tabs > li.active > a,
+:root[data-fg-host="dark"] .nav-tabs > li.active > a:hover,
+:root[data-fg-host="dark"] .nav-tabs > li.active > a:focus {
+  background-color: #16191d;
+  border-color: #2b3037;
+  border-bottom-color: transparent;
+  color: #e6e9ec;
+}
+
+/* ---------- Modals ---------- */
+
+:root[data-fg-host="dark"] .modal-content {
+  background-color: #1b1f24;
+  border-color: #2b3037;
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .modal-header,
+:root[data-fg-host="dark"] .modal-footer {
+  border-color: #2b3037;
+}
+
+:root[data-fg-host="dark"] .modal-body {
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] .close {
+  color: #a4abb4;
+  text-shadow: none;
+  opacity: 0.8;
+}
+
+:root[data-fg-host="dark"] .close:hover,
+:root[data-fg-host="dark"] .close:focus {
+  color: #e6e9ec;
+}
+
+/* ---------- Alerts ---------- */
+
+:root[data-fg-host="dark"] .alert-danger {
+  background-color: #2c1b1a;
+  border-color: #573230;
+  color: #e07b73;
+}
+
+:root[data-fg-host="dark"] .alert-info {
+  background-color: #1d2a38;
+  border-color: #37516b;
+  color: #8fb8dd;
+}
+
+:root[data-fg-host="dark"] .alert-success {
+  background-color: #17281e;
+  border-color: #2f5140;
+  color: #5cb87f;
+}
+
+:root[data-fg-host="dark"] .alert-warning {
+  background-color: #2b2314;
+  border-color: #574525;
+  color: #d5a63f;
+}
+
+/* ---------- Misc host widgets ---------- */
+
+:root[data-fg-host="dark"] .well {
+  background-color: #1b1f24;
+  border-color: #2b3037;
+}
+
+:root[data-fg-host="dark"] .label-default {
+  background-color: #3a4048;
+  color: #e6e9ec;
+}
+
+:root[data-fg-host="dark"] footer {
+  color: #a4abb4;
+}
+
+:root[data-fg-host="dark"] hr {
+  border-top-color: #2b3037;
+}
+
+/* Keep the QR display light — a QR code is unreadable on a dark canvas. */
+:root[data-fg-host="dark"] #qrcode-display {
+  background-color: #ffffff;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+/* ---------- Selection & scrollbars ---------- */
+
+:root[data-fg-host="dark"] ::selection {
+  background-color: #2f6fb5;
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] * {
+  scrollbar-color: #3a4048 #16191d;
+}
+
+/* ---------- Bootstrap 3 theme gradient reset ----------
+
+   bootstrap-theme-3.4.1.css paints `background-image: linear-gradient(...)`
+   on the navbar, buttons, dropdown hovers, alerts and progress bars, plus
+   white text-shadows. Setting background-color alone is not enough: the
+   gradient image still covers it. These rules drop the gradient layer so the
+   dark background-colors above are what actually renders. !important is
+   required because the host's theme stylesheet loads after ours. */
+
+:root[data-fg-host="dark"] .navbar-default,
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > .open > a,
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > .active > a {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+:root[data-fg-host="dark"] .navbar-default .navbar-brand,
+:root[data-fg-host="dark"] .navbar-default .navbar-nav > li > a,
+:root[data-fg-host="dark"] .navbar-default .navbar-text {
+  text-shadow: none !important;
+}
+
+:root[data-fg-host="dark"] .btn-default,
+:root[data-fg-host="dark"] .btn-primary,
+:root[data-fg-host="dark"] .btn-success,
+:root[data-fg-host="dark"] .btn-info,
+:root[data-fg-host="dark"] .btn-warning,
+:root[data-fg-host="dark"] .btn-danger {
+  background-image: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+:root[data-fg-host="dark"] .btn-default {
+  background-color: #1b1f24 !important;
+  border-color: #3a4048 !important;
+  color: #e6e9ec !important;
+}
+
+:root[data-fg-host="dark"] .btn-default:hover,
+:root[data-fg-host="dark"] .btn-default:focus,
+:root[data-fg-host="dark"] .btn-default:active {
+  background-color: #22262c !important;
+  border-color: #4a515a !important;
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .btn-primary {
+  background-color: #2f6fb5 !important;
+  border-color: #285f9c !important;
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .btn-primary:hover,
+:root[data-fg-host="dark"] .btn-primary:focus {
+  background-color: #285f9c !important;
+  border-color: #1f4d80 !important;
+}
+
+:root[data-fg-host="dark"] .btn-success {
+  background-color: #2e7d4f !important;
+  border-color: #266743 !important;
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .btn-danger {
+  background-color: #b0403a !important;
+  border-color: #953630 !important;
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .dropdown-menu > li > a:hover,
+:root[data-fg-host="dark"] .dropdown-menu > li > a:focus {
+  background-image: none !important;
+  background-color: #22262c !important;
+}
+
+:root[data-fg-host="dark"] .alert-success,
+:root[data-fg-host="dark"] .alert-info,
+:root[data-fg-host="dark"] .alert-warning,
+:root[data-fg-host="dark"] .alert-danger {
+  background-image: none !important;
+}
+
+:root[data-fg-host="dark"] .progress {
+  background-image: none !important;
+  background-color: #22262c !important;
+}
+
+:root[data-fg-host="dark"] .progress-bar {
+  background-image: none !important;
+  background-color: #2f6fb5 !important;
+}
