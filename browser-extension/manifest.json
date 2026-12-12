@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FitGirl Downloader",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "minimum_chrome_version": "121",
   "browser_specific_settings": {
     "gecko": {
@@ -62,6 +62,18 @@
         "content/styles.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://paste.fitgirl-repacks.site/*"
+      ],
+      "js": [
+        "content/host-theme-early.js"
+      ],
+      "css": [
+        "content/host-theme.css"
+      ],
+      "run_at": "document_start"
     }
   ],
   "action": {
