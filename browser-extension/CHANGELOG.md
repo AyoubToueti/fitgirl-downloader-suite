@@ -2,6 +2,31 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
+## [0.4.2] - 2026-12-12
+
+### Added
+
+- **Dark mode for the paste site.** When the extension theme is dark (either
+  chosen explicitly or following the OS in auto mode),
+  `paste.fitgirl-repacks.site` is now themed dark too: page background, navbar,
+  cards, editor, tabs, buttons, inputs, modals, alerts and scrollbars.
+
+### Notes
+
+- The host theme is applied by a separate content script and stylesheet that
+  run at `document_start` on the paste host only. The document element gets a
+  dedicated `data-fg-host` attribute before the first paint, so the page no
+  longer flashes white before turning dark. It is separate from the extension
+  panel's `data-fg-theme` so the two can be controlled independently.
+- A **Paste page theme** toggle in the popup (stored as
+  `user_preferences.hostTheme`) lets users opt out and keep the paste site's own
+  colours. Turning it off reverts the page live without a reload.
+- The paste host runs PrivateBin 1.6.2 on Bootstrap 3.4.1, so the overrides are
+  explicit colours rather than variable swaps. Other hosts are unaffected.
+- An open paste tab flips instantly when you toggle the theme in the popup,
+  because `shared/theme.js` already keeps `data-fg-theme` in sync through
+  `storage.onChanged`.
+
 ## [0.4.1] - 2026-11-01
 
 ### Added

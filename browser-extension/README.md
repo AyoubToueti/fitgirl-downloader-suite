@@ -207,6 +207,14 @@ dark).
 - The theme is applied with a `data-fg-theme` attribute on the document element,
   which is deliberately different from the common `data-theme` so host pages are
   not affected.
+- On `paste.fitgirl-repacks.site` a dark theme also darkens the host page itself
+  (background, navbar, cards, editor, buttons, modals). A separate content
+  script and stylesheet run at `document_start` and set the dedicated
+  `data-fg-host` attribute before the first paint, so the page never flashes
+  white. Only the paste host is restyled; other hosts are untouched.
+- The **Paste page theme** toggle in the popup controls this (`user_preferences`
+  key `hostTheme`, on by default). Turn it off to keep the paste site's own
+  colours; the change applies live without a reload.
 
 ## Configuration
 
