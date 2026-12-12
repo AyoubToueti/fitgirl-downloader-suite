@@ -16,6 +16,7 @@ Python standard library only — nothing to pip-install.
 import os
 import re
 import sys
+import glob
 import time
 import shutil
 import socket
@@ -690,7 +691,13 @@ def choose_paste_file():
 
 
 def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=None):
-    """Shared download loop used by both CLI and interactive modes."""
+    """Shared download loop used by both CLI and interactive modes.
+
+    Returns True when the run was aborted (Ctrl+C or lost connection), so
+    callers processing several paste files can stop the whole batch.
+    """
+    aborted = False
+
     completed_urls = set()
     if resume:
         completed_urls = load_completed_urls()
@@ -705,7 +712,7 @@ def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=
 
     if not entries_to_process:
         print(paint_ok("✅ All URLs already completed!"))
-        return
+        return aborted
 
     if not launcher and not dry_run:
         print(paint_fail("❌ No download manager available. Use --list-paste/--set-downloader first."))
@@ -746,6 +753,7 @@ def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=
                         consecutive_failures += 1
                 except KeyboardInterrupt:
                     print(f"\n🛑 Operation aborted by user.")
+                    aborted = True
                     break
                 except Exception as exc:
                     print(f"  ❌ Send failed after retries: {exc}")
@@ -773,6 +781,7 @@ def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=
             if not check_internet_connection():
                 if not wait_for_connection(args.connection_timeout):
                     print("\n❌ Connection lost. Aborting remaining downloads.")
+                    aborted = True
                     break
             consecutive_failures = 0
 
@@ -802,6 +811,8 @@ def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=
         print("💡 Use --resume flag to retry or continue from where you left off")
     print(f"{'=' * 50}")
 
+    return aborted
+
 
 def print_banner(launcher, dest_dir=None):
     print(paint_head("\n🎮  FitGirl Downloader"))
@@ -825,8 +836,9 @@ def main():
         epilog="No third-party dependencies: Python 3 standard library only.",
     )
     parser.add_argument(
-        "paste_file", nargs="?", default=None,
-        help="Paste file with download links (optional; opens a menu if omitted)",
+        "paste_files", nargs="*", default=[],
+        help="One or more paste files with download links, processed in order "
+             "(optional; opens a menu if omitted)",
     )
     parser.add_argument(
         "--downloader-path", metavar="PATH",
@@ -854,6 +866,11 @@ def main():
         help=f"Max seconds to wait for connection recovery (default: {CONNECTION_WAIT_TIMEOUT})",
     )
     args = parser.parse_args()
+
+    # Expand wildcards ourselves (Windows shells don't); unmatched names pass through
+    args.paste_files = [
+        p for pattern in args.paste_files for p in (sorted(glob.glob(pattern)) or [pattern])
+    ]
 
     if args.clear_log:
         for path in (COMPLETED_LOG, FAILED_LOG):
@@ -908,13 +925,11 @@ def main():
         print(paint_ok("✅ Internet connection OK"))
 
     # Standalone action: only register a downloader and exit
-    if args.set_downloader and not args.paste_file:
+    if args.set_downloader and not args.paste_files:
         return
 
-    paste_path = args.paste_file
-
     # Interactive session when no paste file was passed
-    if paste_path is None:
+    if not args.paste_files:
         if not sys.stdin.isatty():
             parser.print_usage()
             print(paint_warn("\nℹ️  Pass a paste file or run interactively in a terminal."))
@@ -977,20 +992,25 @@ def main():
             else:
                 print(paint_warn("Please pick 1-4."))
 
-    if not Path(paste_path).exists():
-        print(paint_fail(f"❌ File not found: {paste_path}"))
-        sys.exit(1)
+    # Process every paste file given on the command line, in order
+    dry = args.dry_run or launcher is None
+    for paste_path in args.paste_files:
+        if not Path(paste_path).exists():
+            print(paint_fail(f"❌ File not found: {paste_path}"))
+            continue
 
-    entries = parse_paste_file(paste_path)
-    if not entries:
-        print(paint_warn("⚠️ No URLs found!"))
-        return
+        entries = parse_paste_file(paste_path)
+        if not entries:
+            print(paint_warn(f"⚠️ No URLs found in {paste_path}"))
+            continue
 
-    if args.dry_run or launcher is None:
-        process_urls(entries, launcher, args, dry_run=True, resume=args.resume, dest_dir=dest_dir)
-        return
-
-    process_urls(entries, launcher, args, dry_run=False, resume=args.resume, dest_dir=dest_dir)
+        print(paint_head(f"\n📂 {paste_path}"))
+        aborted = process_urls(
+            entries, launcher, args,
+            dry_run=dry, resume=args.resume, dest_dir=dest_dir,
+        )
+        if aborted:
+            break
 
 
 if __name__ == "__main__":
