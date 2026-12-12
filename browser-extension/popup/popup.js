@@ -89,6 +89,8 @@ function cacheElements() {
     dlMethodApi: document.getElementById('dl-method-api'),
     dlMethodStatus: document.getElementById('dl-method-status'),
     dlMethodInputs: Array.from(document.querySelectorAll('input[name="dl-method"]')),
+    hostThemeToggle: document.getElementById('host-theme-toggle'),
+    hostThemeStatus: document.getElementById('host-theme-status'),
     themeToggle: document.getElementById('theme-toggle'),
     updateBanner: document.getElementById('update-banner'),
     updateVersionLine: document.getElementById('update-version-line'),
@@ -141,6 +143,7 @@ async function init() {
     checkPauseState(),
     loadUIModePreference(),
     loadDownloadMethodPreference(),
+    loadHostThemePreference(),
     loadUpdateState()
   ]);
   
@@ -355,6 +358,14 @@ function bindEventHandlers() {
     input.dataset.bound = 'true';
   });
 
+  // Paste page theme (host-page dark mode)
+  if (elements.hostThemeToggle && !elements.hostThemeToggle.dataset.bound) {
+    elements.hostThemeToggle.addEventListener('change', (event) => {
+      saveHostThemePreference(event.target.checked);
+    });
+    elements.hostThemeToggle.dataset.bound = 'true';
+  }
+
   // Update notice controls
   if (elements.updateViewBtn && !elements.updateViewBtn.dataset.bound) {
     elements.updateViewBtn.addEventListener('click', openUpdateRelease);
@@ -432,6 +443,50 @@ function applyDownloadMethodToUI(method) {
   }
   if (elements.dlMethodApi) {
     elements.dlMethodApi.checked = normalized === DOWNLOAD_METHODS.API;
+  }
+}
+
+function applyHostThemeToUI(enabled) {
+  if (elements.hostThemeToggle) {
+    elements.hostThemeToggle.checked = enabled;
+  }
+}
+
+async function loadHostThemePreference() {
+  const storage = await getStorageViaBackground([STORAGE_KEYS.USER_PREFERENCES]);
+  const prefs = storage[STORAGE_KEYS.USER_PREFERENCES] || {};
+  applyHostThemeToUI(prefs.hostTheme !== false);
+}
+
+async function saveHostThemePreference(enabled) {
+  const next = !!enabled;
+
+  try {
+    const storage = await getStorageViaBackground([STORAGE_KEYS.USER_PREFERENCES]);
+    const prefs = storage[STORAGE_KEYS.USER_PREFERENCES] || {};
+    const nextPrefs = {
+      ...prefs,
+      hostTheme: next
+    };
+
+    await setStorageViaBackground({
+      [STORAGE_KEYS.USER_PREFERENCES]: nextPrefs
+    });
+
+    applyHostThemeToUI(next);
+
+    if (elements.hostThemeStatus) {
+      elements.hostThemeStatus.textContent = next ?
+        'Paste page follows the extension theme.' :
+        'Paste page keeps its own theme.';
+    }
+    showStatus(next ? 'Page theme enabled' : 'Page theme disabled', 'success');
+  } catch (error) {
+    console.error('Error saving host theme preference:', error);
+    if (elements.hostThemeStatus) {
+      elements.hostThemeStatus.textContent = 'Failed to save. Try again.';
+    }
+    showStatus('Failed to save page theme', 'error');
   }
 }
 
