@@ -2,6 +2,48 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **Server 5xx/503 errors no longer kill the page or the download queue.** In
+  Native mode the direct URL is now preflighted in the background (a one-byte
+  ranged GET) and handed off through a hidden frame instead of a top-level
+  anchor. A 5xx HTML error page can no longer replace the FitGirl page and
+  destroy the content script and bulk loop.
+- **Downloads are retried as a deferred queue** on transient failures (HTTP
+  408/425/429/500/502/503/504, network errors, interrupted browser downloads):
+  up to 5 attempts with exponential backoff (15s, 30s, 1m, 2m, with jitter and
+  `Retry-After` support). The failed file moves aside while the next file is
+  processed, and retries are picked up when due. A cooldown prevents a
+  server-wide outage from burning attempts on every file immediately.
+- **Native browser downloads are now observed** through the downloads API:
+  rows show a live **Downloading** status with percentage and transfer speed
+  while transferring, completion is required before a row becomes Success, and
+  interruptions are classified and retried. If no browser download appears
+  (external download manager such as FDM took over), the hand-off is treated as
+  accepted instead.
+- **Cancelled downloads are now detected.** Cancelling the save dialog or the
+  browser download (`USER_CANCELED` / browser shutdown) marks the row
+  **Cancelled** instead of Success, is excluded from success counts and is not
+  retried automatically. A Retry button stays available.
+- **Bulk downloads no longer wait for each transfer to finish before starting
+  the next file.** As soon as the download is handed off and observed, the
+  queue advances and monitors running downloads in parallel.
+- Rows stay on **Processing** until the browser reports a chosen target file
+  and actual received bytes, then switch to **Downloading** with live progress
+  percentage, speed and tooltip bytes. This keeps the row on Processing while
+  the browser's "Ask where to save" dialog is still open. Single-row downloads
+  and retries follow the same flow.
+- **Extraction errors keep their HTTP status** (`retryable`, `status`,
+  `retryAfterMs`) and stale cached `/dl/` URLs are invalidated on failure. Each
+  retry re-extracts a fresh link.
+- **Bulk run cannot leave the UI stuck**: the whole queue is wrapped in
+  `try/finally`, so Start/Stop controls and `isProcessing` always reset.
+- **After 5 failed attempts** the file is marked failed with the reason,
+  persisted in the failed list, and the user is notified to retry manually.
+  Deferred retry state is preserved in the pause state.
+
 ## [0.4.2] - 2026-12-12
 
 ### Added

@@ -20,6 +20,16 @@ gradients, no decorative shadows outside overlays.
 - **Two delivery modes**: hand the URL to the page navigation flow so an
   external download manager (FDM and similar) can intercept it, or use the
   browser downloads API directly.
+- **Transient failure recovery**: a 5xx/429/network failure moves the file to a
+  deferred retry queue (five attempts with growing waits, 15s, 30s, 1m, 2m)
+  while the rest of the selection keeps downloading. Once a file's download
+  starts, the queue immediately moves on to the next file and observes each
+  download in parallel. After the fifth failure
+  the file is marked failed with the reason and a manual-retry notification.
+- **Safe Native hand-off**: the direct URL is preflighted first and the actual
+  hand-off happens in a hidden frame, so a server error page can never replace
+  the FitGirl page or kill the running queue. With a browser-native download the
+  extension also watches the browser download and retries interrupted transfers.
 
 ### File selection
 
@@ -50,10 +60,20 @@ gradients, no decorative shadows outside overlays.
 Every row shows a status tag, so no row is ever blank:
 
 - **Pending** - not started yet (the default state).
-- **Processing** - request in flight, with a spinner.
+- **Processing** - resolving the link and preparing the request, with a spinner.
+- **Downloading** - the browser download is actually transferring; the badge
+  and status bar show live progress percentage and transfer speed, with
+  bytes received / total in the tooltip. It only appears once data is actually
+  received and the save target is confirmed, so a slow-starting transfer or an
+  open "Ask where to save" dialog stays on Processing.
+- **Cancelled** - the browser reported the download as cancelled (including
+  cancelling the save dialog); a Retry button is shown and it is never counted
+  as a success.
 - **Success** / **Completed** - finished; a Retry button stays visible.
-- **Failed** - errored; hover the tag for the error message.
-- **Retrying** - a retry is running.
+- **Failed** - errored after all retry attempts; hover the tag for the error
+  message, then retry it from the row or download it manually.
+- **Retrying** - a retry is running, or the row shows the attempt and wait
+  before the next deferred retry.
 - **Skipped** - excluded from the run.
 
 ### Clear page state

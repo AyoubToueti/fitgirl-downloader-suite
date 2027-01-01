@@ -499,7 +499,7 @@ body,
 /* Column header row */
 .fg-file-list-head {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 92px 88px 168px;
+  grid-template-columns: 18px minmax(0, 1fr) 92px 150px 168px;
   align-items: center;
   gap: 10px;
   height: 26px;
@@ -519,7 +519,7 @@ body,
 /* File row */
 .fg-file-item {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 92px 88px 168px;
+  grid-template-columns: 18px minmax(0, 1fr) 92px 150px 168px;
   align-items: center;
   gap: 10px;
   min-height: var(--row-h);

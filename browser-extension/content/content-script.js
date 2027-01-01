@@ -340,9 +340,9 @@ class FitGirlDownloader {
     await this.downloadManager.downloadSingleFile(url);
   }
 
-  async startBulkDownload(resumeFromIndex = null, resumeFiles = null) {
+  async startBulkDownload(resumeFromIndex = null, resumeFiles = null, resumeRetryState = null) {
     if (!this.downloadManager) return;
-    await this.downloadManager.startBulkDownload(resumeFromIndex, resumeFiles);
+    await this.downloadManager.startBulkDownload(resumeFromIndex, resumeFiles, resumeRetryState);
   }
 
   stopDownload() {
@@ -523,9 +523,9 @@ class FitGirlDownloader {
     await this.storageManager.saveSizeResults(sizeResults);
   }
 
-  async savePauseState(currentIndex, files) {
+  async savePauseState(currentIndex, files, retryState = null) {
     if (!this.storageManager) return;
-    await this.storageManager.savePauseState(currentIndex, files);
+    await this.storageManager.savePauseState(currentIndex, files, retryState);
   }
 
   async clearPauseState() {

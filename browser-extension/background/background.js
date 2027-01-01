@@ -30,6 +30,77 @@ const SIZE_JOB_RETENTION_MS = 10 * 60 * 1000; // 10 minutes
 let notificationQueue = [];
 let notificationTimeout = null;
 
+// HTTP statuses worth retrying: transient server/rate-limit failures.
+const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+function isRetryableHttpStatus(status) {
+  return RETRYABLE_HTTP_STATUSES.has(Number(status));
+}
+
+function parseRetryAfterMs(value) {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, dateMs - Date.now());
+  }
+
+  return null;
+}
+
+function createRemoteError(message, options = {}) {
+  const error = new Error(message);
+  const status = options.status != null ? Number(options.status) : null;
+  error.status = Number.isFinite(status) ? status : null;
+  error.retryable = typeof options.retryable === 'boolean'
+    ? options.retryable
+    : isRetryableHttpStatus(error.status);
+  error.retryAfterMs = Number.isFinite(options.retryAfterMs) ? options.retryAfterMs : null;
+  return error;
+}
+
+function createNetworkError(message) {
+  return createRemoteError(message, { retryable: true });
+}
+
+function serializeExtractionError(error) {
+  if (!error) {
+    return { error: 'Unknown error', status: null, retryable: false, retryAfterMs: null };
+  }
+  const status = Number.isFinite(error.status) ? error.status : null;
+  return {
+    error: error.message || String(error),
+    status,
+    retryable: typeof error.retryable === 'boolean'
+      ? error.retryable
+      : (status != null ? isRetryableHttpStatus(status) : false),
+    retryAfterMs: Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : null
+  };
+}
+
+function mapDownloadItem(item) {
+  if (!item) return null;
+  return {
+    id: item.id,
+    url: item.url,
+    finalUrl: item.finalUrl || null,
+    filename: item.filename || null,
+    state: item.state,
+    error: item.error || null,
+    paused: Boolean(item.paused),
+    bytesReceived: item.bytesReceived || 0,
+    totalBytes: item.totalBytes || 0,
+    startTime: item.startTime || null
+  };
+}
+
 browserAPI.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('Background received message:', request.action);
 
@@ -40,6 +111,22 @@ browserAPI.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
     case 'download':
       handleDownload(request, sendResponse);
+      return true;
+
+    case 'preflightDownloadUrl':
+      handlePreflightDownloadUrl(request, sendResponse);
+      return true;
+
+    case 'findDownloadByUrl':
+      handleFindDownloadByUrl(request, sendResponse);
+      return true;
+
+    case 'getDownloadStatus':
+      handleGetDownloadStatus(request, sendResponse);
+      return true;
+
+    case 'removeDownload':
+      handleRemoveDownload(request, sendResponse);
       return true;
 
     case 'getStorage':
@@ -86,10 +173,15 @@ browserAPI.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function handleExtractDownloadUrl(request, sendResponse) {
   const { url } = request;
 
+  const bypassCache = Boolean(request.bypassCache);
   try {
+    if (bypassCache) {
+      urlCache.delete(url);
+    }
+
     // Check cache first
     const cached = urlCache.get(url);
-    if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY) {
+    if (!bypassCache && cached && Date.now() - cached.timestamp < CACHE_EXPIRY) {
       console.log('Using cached download URL');
       sendResponse({ success: true, downloadUrl: cached.downloadUrl });
       return;
@@ -118,22 +210,41 @@ async function handleExtractDownloadUrl(request, sendResponse) {
       return;
     }
 
-        // Fallback: extract file ID from URL pattern when page fetch yields no result
-        const urlFallback = extractDownloadUrlFromUrlPattern(url);
-        if (urlFallback) {
-          setUrlCacheEntry(url, urlFallback);
-          sendResponse({ success: true, downloadUrl: urlFallback });
-          return;
-        }
+    // Fallback: extract file ID from URL pattern when page fetch yields no result.
+    // Do not mask a concrete transient server error with this fallback: the
+    // caller needs the status so it can defer and retry with backoff.
+    if (parsed.error && (parsed.error.retryable || parsed.error.status)) {
+      urlCache.delete(url);
+      throw createRemoteError(parsed.error.message || 'Extraction failed', parsed.error);
+    }
 
-        throw new Error('No download URL found');
+    const urlFallback = extractDownloadUrlFromUrlPattern(url);
+    if (urlFallback) {
+      setUrlCacheEntry(url, urlFallback);
+      sendResponse({ success: true, downloadUrl: urlFallback });
+      return;
+    }
+
+    urlCache.delete(url);
+    throw createRemoteError('No download URL found', {
+      retryable: Boolean(parsed.error && parsed.error.retryable),
+      status: parsed.error ? parsed.error.status : null,
+      retryAfterMs: parsed.error ? parsed.error.retryAfterMs : null
+    });
   } catch (error) {
+    urlCache.delete(url);
     if (error.name === 'AbortError') {
       console.error('Request timeout');
-      sendResponse({ success: false, error: 'Request timeout' });
+      sendResponse({
+        success: false,
+        error: 'Request timeout',
+        status: null,
+        retryable: true,
+        retryAfterMs: null
+      });
     } else {
       console.error('Failed to extract download URL:', error);
-      sendResponse({ success: false, error: error.message });
+      sendResponse({ success: false, ...serializeExtractionError(error) });
     }
   }
 }
@@ -316,24 +427,39 @@ async function postFuckingFastGo(url, signal) {
   const postUrl = 'https://fuckingfast.co/f/' + fileId + '/go';
   console.log('POSTing to HTMX go endpoint:', postUrl);
 
-  const response = await fetch(postUrl, {
-    method: 'POST',
-    body: '',
-    signal,
-    headers: {
-      'Accept': '*/*',
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'HX-Request': 'true',
-      'HX-Current-URL': url,
-      'HX-Target': 'body'
-    }
-  });
+  let response;
+  try {
+    response = await fetch(postUrl, {
+      method: 'POST',
+      body: '',
+      signal,
+      headers: {
+        'Accept': '*/*',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'HX-Request': 'true',
+        'HX-Current-URL': url,
+        'HX-Target': 'body'
+      }
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw createNetworkError('Network error contacting fuckingfast: ' + error.message);
+  }
 
   // HX-Redirect is returned on the happy path (200); fall back to a standard
   // Location header just in case the server ever switches to a plain redirect.
   const redirect = response.headers.get('HX-Redirect') || response.headers.get('Location');
   if (redirect && redirect.trim()) {
     return redirect.trim();
+  }
+
+  const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+  if (!response.ok) {
+    throw createRemoteError('Server returned HTTP ' + response.status, {
+      status: response.status,
+      retryable: isRetryableHttpStatus(response.status),
+      retryAfterMs
+    });
   }
 
   console.log('No HX-Redirect in response; status', response.status);
@@ -401,8 +527,18 @@ async function resolveDownloadUrlFromHtml(html, baseUrl, signal) {
       if (redirect && redirect.trim()) {
         return redirect.trim();
       }
+
+      if (!postResponse.ok) {
+        throw createRemoteError('Server returned HTTP ' + postResponse.status, {
+          status: postResponse.status,
+          retryable: isRetryableHttpStatus(postResponse.status),
+          retryAfterMs: parseRetryAfterMs(postResponse.headers.get('Retry-After'))
+        });
+      }
     } catch (error) {
+      if (error.name === 'AbortError') throw error;
       console.warn('Legacy HTMX POST resolution failed:', error.message);
+      throw error;
     }
   }
 
@@ -568,19 +704,60 @@ async function fetchPageDerivedData(url, options = {}) {
         };
 
     let finalDownloadUrl = (directResult.status === 'fulfilled') ? directResult.value : null;
+    let resolutionError = null;
 
-    if (directResult.status === 'rejected' && directResult.reason?.name !== 'AbortError') {
-      console.warn('Direct /go POST failed:', directResult.reason?.message);
+    if (directResult.status === 'rejected') {
+      resolutionError = directResult.reason;
+      if (resolutionError?.name === 'AbortError') {
+        throw resolutionError;
+      }
+      console.warn('Direct /go POST failed:', resolutionError?.message);
     }
 
     // Legacy fallback: parse the GET'd HTML for hx-post / window.open patterns.
     if (!finalDownloadUrl && pageHtml) {
-      finalDownloadUrl = await resolveDownloadUrlFromHtml(pageHtml, url, controller.signal);
+      try {
+        finalDownloadUrl = await resolveDownloadUrlFromHtml(pageHtml, url, controller.signal);
+      } catch (error) {
+        resolutionError = error || resolutionError;
+        if (error?.name === 'AbortError') throw error;
+      }
+    }
+
+    let error = null;
+    if (!finalDownloadUrl) {
+      if (resolutionError) {
+        error = {
+          message: resolutionError.message || 'Extraction failed',
+          status: Number.isFinite(resolutionError.status) ? resolutionError.status : null,
+          retryable: typeof resolutionError.retryable === 'boolean'
+            ? resolutionError.retryable
+            : (Number.isFinite(resolutionError.status) ? isRetryableHttpStatus(resolutionError.status) : true),
+          retryAfterMs: Number.isFinite(resolutionError.retryAfterMs) ? resolutionError.retryAfterMs : null
+        };
+      } else if (pageStatus != null) {
+        error = {
+          message: pageStatus >= 500
+            ? `Server returned HTTP ${pageStatus}`
+            : 'No download URL found (HTTP ' + pageStatus + ')',
+          status: pageStatus,
+          retryable: isRetryableHttpStatus(pageStatus),
+          retryAfterMs: null
+        };
+      } else {
+        error = {
+          message: 'Failed to reach fuckingfast',
+          status: null,
+          retryable: true,
+          retryAfterMs: null
+        };
+      }
     }
 
     return {
       downloadUrl: finalDownloadUrl,
-      sizeResult: sizeStructure
+      sizeResult: sizeStructure,
+      error
     };
   } finally {
     cleanup();
@@ -799,6 +976,169 @@ async function handleDownload(request, sendResponse) {
   } catch (error) {
     console.error('Download failed:', error);
     sendResponse({ success: false, error: error.message });
+  }
+}
+
+/**
+ * Make a tiny ranged GET to the direct download URL before handing it to the
+ * page. This catches 5xx/HTML error pages before they can replace the page,
+ * while only requesting one byte of the file (the body is cancelled as soon as
+ * the response headers arrive).
+ */
+async function handlePreflightDownloadUrl(request, sendResponse) {
+  const { url } = request;
+  if (!url) {
+    sendResponse({ success: false, error: 'Missing URL', retryable: false, status: null });
+    return;
+  }
+
+  const timeoutMs = CONFIG.PREFLIGHT_TIMEOUT_MS || 15000;
+  const { controller, cleanup } = createAbortControllerWithTimeout(timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Range': 'bytes=0-0',
+        'Accept': '*/*'
+      },
+      credentials: 'include',
+      cache: 'no-store',
+      signal: controller.signal
+    });
+
+    const status = response.status;
+    const contentType = response.headers.get('content-type') || '';
+    const contentDisposition = response.headers.get('content-disposition') || '';
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+
+    // Release the connection without downloading the file.
+    try {
+      if (response.body && typeof response.body.cancel === 'function') {
+        await response.body.cancel();
+      }
+    } catch (cancelError) {
+      // Ignore body-cancel errors.
+    }
+    cleanup();
+
+    if (!response.ok) {
+      sendResponse({
+        success: false,
+        status,
+        retryable: isRetryableHttpStatus(status),
+        retryAfterMs,
+        error: `Server returned HTTP ${status}`
+      });
+      return;
+    }
+
+    const looksLikeHtml = /text\/html/i.test(contentType) &&
+      !/attachment/i.test(contentDisposition);
+    if (looksLikeHtml) {
+      sendResponse({
+        success: false,
+        status,
+        retryable: true,
+        retryAfterMs,
+        error: 'Server returned an HTML page instead of a file'
+      });
+      return;
+    }
+
+    sendResponse({ success: true, status });
+  } catch (error) {
+    cleanup();
+    const aborted = error?.name === 'AbortError';
+    sendResponse({
+      success: false,
+      status: null,
+      retryable: true,
+      retryAfterMs: null,
+      error: aborted ? 'Request timeout' : ('Network error: ' + (error?.message || 'unknown'))
+    });
+  }
+}
+
+function downloadStartedAtMs(item) {
+  if (!item || !item.startTime) return null;
+  if (typeof item.startTime === 'number') return item.startTime;
+  const parsed = Date.parse(item.startTime);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function handleFindDownloadByUrl(request, sendResponse) {
+  const { url, startedAfter } = request;
+  try {
+    const cutoff = Number.isFinite(startedAfter) ? startedAfter - 1500 : null;
+    const matchesDownload = (item) => {
+      if (!item) return false;
+      const sameUrl = item.url === url || item.finalUrl === url;
+      if (!sameUrl) return false;
+      if (cutoff == null) return true;
+      const startedAt = downloadStartedAtMs(item);
+      return startedAt == null || startedAt >= cutoff;
+    };
+
+    let matches = [];
+    try {
+      const directItems = await browserAPI.downloads.search({ url });
+      matches = (directItems || []).filter(matchesDownload);
+    } catch (searchError) {
+      matches = [];
+    }
+
+    if (matches.length === 0) {
+      try {
+        const recentItems = await browserAPI.downloads.search({ limit: 200 });
+        matches = (recentItems || []).filter(matchesDownload);
+      } catch (searchError) {
+        matches = [];
+      }
+    }
+
+    matches.sort((a, b) => (b.id || 0) - (a.id || 0));
+    sendResponse({ success: true, item: mapDownloadItem(matches[0] || null) });
+  } catch (error) {
+    sendResponse({ success: false, error: error.message || 'Failed to search downloads' });
+  }
+}
+
+async function handleGetDownloadStatus(request, sendResponse) {
+  const { downloadId } = request;
+  try {
+    let items = [];
+    try {
+      items = await browserAPI.downloads.search({ id: downloadId });
+    } catch (searchError) {
+      items = [];
+    }
+    sendResponse({ success: true, item: mapDownloadItem(items && items[0] || null) });
+  } catch (error) {
+    sendResponse({ success: false, error: error.message || 'Failed to read download status' });
+  }
+}
+
+async function handleRemoveDownload(request, sendResponse) {
+  const { downloadId } = request;
+  try {
+    if (typeof browserAPI.downloads.removeFile === 'function') {
+      try {
+        await browserAPI.downloads.removeFile(downloadId);
+      } catch (removeFileError) {
+        // Partial downloads cannot always be removed this way.
+      }
+    }
+    if (typeof browserAPI.downloads.erase === 'function') {
+      try {
+        await browserAPI.downloads.erase({ id: downloadId });
+      } catch (eraseError) {
+        // History entry may already be gone.
+      }
+    }
+    sendResponse({ success: true });
+  } catch (error) {
+    sendResponse({ success: false, error: error.message || 'Failed to remove download' });
   }
 }
 

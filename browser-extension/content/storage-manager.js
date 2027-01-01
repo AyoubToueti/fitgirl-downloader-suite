@@ -138,7 +138,7 @@ class FitGirlStorageManager {
     await this.savePageState(state);
   }
 
-  async savePauseState(currentIndex, files) {
+  async savePauseState(currentIndex, files, retryState = null) {
     const fileUrls = files.map((f) => f.url);
 
     const pauseState = {
@@ -148,7 +148,8 @@ class FitGirlStorageManager {
       pageHash: this.downloader.pageHash,
       currentIndex,
       totalFiles: files.length,
-      fileUrls
+      fileUrls,
+      retryState: Array.isArray(retryState) ? retryState : []
     };
 
     try {
@@ -296,7 +297,11 @@ class FitGirlStorageManager {
         return item || { url, text: this.downloader.getFilenameFromUrl(url) };
       });
 
-      await this.downloader.startBulkDownload(pauseState.currentIndex, resumeFiles);
+      await this.downloader.startBulkDownload(
+        pauseState.currentIndex,
+        resumeFiles,
+        pauseState.retryState || null
+      );
     });
 
     banner.querySelector('.fg-discard-btn').addEventListener('click', async () => {

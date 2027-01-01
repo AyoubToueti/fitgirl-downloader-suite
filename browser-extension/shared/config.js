@@ -9,6 +9,20 @@ const CONFIG = {
   RETRY_BASE_DELAY_EXTRACTION: 2000, // ms
   RETRY_BASE_DELAY_FDM: 1000, // ms
   CONSECUTIVE_FAILURES_THRESHOLD: 3,
+
+  // Transient download failures (HTTP 5xx/429/network/server interruptions) are
+  // retried with exponential backoff. A failed file is moved to a deferred
+  // queue while the rest of the selection keeps going; retries are picked up
+  // as soon as they are due.
+  MAX_DOWNLOAD_ATTEMPTS: 5, // total attempts including the first one
+  DOWNLOAD_RETRY_BASE_MS: 15000,
+  DOWNLOAD_RETRY_MAX_MS: 180000,
+  DOWNLOAD_RETRY_JITTER: 0.2,
+  SERVER_FAILURE_COOLDOWN_THRESHOLD: 3,
+  SERVER_FAILURE_COOLDOWN_MS: 30000,
+  NATIVE_DOWNLOAD_DETECT_TIMEOUT_MS: 3000,
+  DOWNLOAD_POLL_INTERVAL_MS: 1000,
+  PREFLIGHT_TIMEOUT_MS: 15000,
   SIZE_CALC_CONCURRENCY: 1,
   SIZE_CALC_TIMEOUT_MS: 12000,
   SIZE_CALC_REQUEST_GAP_MS: 250,
@@ -53,7 +67,9 @@ const CONFIG = {
     IDLE: 'idle',
     PENDING: 'pending',
     PROCESSING: 'processing',
+    DOWNLOADING: 'downloading',
     SUCCESS: 'success',
+    CANCELLED: 'cancelled',
     COMPLETED: 'completed',
     FAILED: 'failed',
     RETRYING: 'retrying',
