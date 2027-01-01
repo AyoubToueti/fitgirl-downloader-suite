@@ -20,6 +20,14 @@ page, keyed by URL hash, so each game page keeps its own.
 it. **Retry** is available on failed rows and on rows that already succeeded, so
 a file can be re-downloaded without reloading the page.
 
+Transient failures (HTTP 408/425/429/5xx, network errors, timeouts and HTML
+error pages) are retried automatically: up to 5 attempts with growing waits
+(15s, 30s, 1m, 2m, plus jitter and `Retry-After` support). A failed file moves
+aside while the rest of the selection keeps going, and retries are picked up as
+they become due. Three consecutive transient failures add a 30-second cooldown
+before new files are sent, so a server-wide outage does not burn every file's
+attempts at once. Each attempt resolves a fresh direct link and preflights it.
+
 ### Size scan
 
 **Calculate sizes** probes every file whose size is not already known, filling
@@ -33,8 +41,10 @@ Each row carries a status, so nothing is ever blank:
 
 - **Pending** — not started.
 - **Processing** — resolving, with a spinner.
+- **Retrying** — queued after a transient failure; shows the attempt number and
+  countdown, with the error on hover.
 - **Success** — handed off; the Retry button stays visible.
-- **Failed** — errored; hover the tag for the message.
+- **Failed** — errored after the final attempt; hover the tag for the message.
 - **Skipped** — excluded from the run.
 
 ### Themes
@@ -56,9 +66,11 @@ in an `HX-Redirect` response header.
 
 The userscript derives the file id from the link, issues that POST through
 `GM_xmlhttpRequest` (a page-level `fetch` cannot read the response header
-cross-origin), reads `HX-Redirect`, and hands the resulting URL to the browser
-through a hidden anchor click. That anchor is what lets a download manager hook
-such as FDM intercept the download.
+cross-origin), reads `HX-Redirect`, checks the direct URL with a 1-byte ranged
+GET, and hands it to the browser through a hidden frame. The frame is what lets
+a download manager hook such as FDM intercept the download; if the server
+answers with a 5xx HTML error page, it stays inside the hidden frame instead of
+replacing the FitGirl page and killing the running queue.
 
 Two fallbacks remain, in order: the legacy `window.open` pattern if the POST
 yields nothing, then a constructed `https://fuckingfast.co/f/<id>/dl`.
@@ -128,10 +140,12 @@ On a FitGirl or paste page:
 
 3. Optionally click **Calculate sizes** to fill the size column.
 
-4. Click **Start download**. Each selected file is resolved and handed to the
-   browser in turn, with a two-second gap between files.
+4. Click **Start download**. Each selected file is resolved, preflighted and
+   handed to the browser in turn, with a two-second gap between files. Failed
+   files are queued for retry while the rest of the selection continues.
 
-5. **Stop** halts after the current file finishes; a second run works normally.
+5. **Stop** halts after the current file finishes; queued retries are returned
+   to Pending, and a second run works normally.
 
 6. Close the panel with the header button or the Escape key.
 
@@ -161,10 +175,14 @@ Two transforms are applied during generation:
 - The panel renders inside a shadow root and uses an adopted constructable
   stylesheet. An inline `<style>` element would be refused by the paste site's
   Content-Security-Policy.
-- There is no background context: extraction, storage, size scanning and stats
-  all run inside the page.
-- Delivery is an anchor click, matching the extension's native hand-off mode.
-  There is no equivalent of the extension's `chrome.downloads` delivery mode.
+- There is no background context: extraction, retries, storage, size scanning
+  and stats all run inside the page. Reloading or closing the tab loses queued
+  retries (there is no pause/resume state).
+- Delivery uses a hidden frame, matching the extension's Native hand-off mode.
+  There is no equivalent of the extension's `chrome.downloads` delivery mode,
+  so the userscript cannot observe completion, transfer progress or browser
+  cancellation; **Success** means the preflight passed and the URL was handed
+  off.
 - The page's own link list is left untouched; unlike the extension there is no
   "show original links" overlay to hide it.
 - A temporary network failure during the size scan marks that file unknown

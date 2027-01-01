@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         FitGirl FDM Downloader
 // @namespace    http://tampermonkey.net/
-// @version      2.0.0
+// @version      2.0.1
 // @description  Select files, scan sizes and hand FitGirl fuckingfast.co downloads to your download manager
 // @author       Your Name
 // @match        https://fitgirl-repacks.site/*
@@ -904,7 +904,7 @@ body,
 /* Column header row */
 .fg-file-list-head {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 92px 88px 168px;
+  grid-template-columns: 18px minmax(0, 1fr) 92px 150px 168px;
   align-items: center;
   gap: 10px;
   height: 26px;
@@ -924,7 +924,7 @@ body,
 /* File row */
 .fg-file-item {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 92px 88px 168px;
+  grid-template-columns: 18px minmax(0, 1fr) 92px 150px 168px;
   align-items: center;
   gap: 10px;
   min-height: var(--row-h);
@@ -1564,6 +1564,14 @@ const ICONS_SYMBOLS = {
     WAIT_BETWEEN: 2000,
     SIZE_SCAN_GAP: 250,
     SIZE_TIMEOUT: 12000,
+    EXTRACTION_TIMEOUT: 15000,
+    PREFLIGHT_TIMEOUT: 15000,
+    MAX_DOWNLOAD_ATTEMPTS: 5,
+    DOWNLOAD_RETRY_BASE_MS: 15000,
+    DOWNLOAD_RETRY_MAX_MS: 180000,
+    DOWNLOAD_RETRY_JITTER: 0.2,
+    SERVER_FAILURE_COOLDOWN_THRESHOLD: 3,
+    SERVER_FAILURE_COOLDOWN_MS: 30000,
     THEME_KEY: 'fg_theme',
     COMPLETED_KEY: 'fg_completed',
     FAILED_KEY: 'fg_failed',
@@ -1596,6 +1604,74 @@ const ICONS_SYMBOLS = {
 
   function delay(ms) {
     return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+  function isRetryableHttpStatus(status) {
+    return RETRYABLE_HTTP_STATUSES.has(Number(status));
+  }
+
+  function parseRetryAfterMs(value) {
+    if (!value) return null;
+    const text = String(value).trim();
+    if (!text) return null;
+
+    const seconds = Number(text);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.round(seconds * 1000);
+    }
+
+    const dateMs = Date.parse(text);
+    if (Number.isFinite(dateMs)) {
+      return Math.max(0, dateMs - Date.now());
+    }
+
+    return null;
+  }
+
+  function createDownloadError(message, options) {
+    const opts = options || {};
+    const error = new Error(message);
+    const status = opts.status != null ? Number(opts.status) : null;
+    error.status = Number.isFinite(status) ? status : null;
+    error.retryable = typeof opts.retryable === 'boolean'
+      ? opts.retryable
+      : isRetryableHttpStatus(error.status);
+    error.retryAfterMs = Number.isFinite(opts.retryAfterMs) ? opts.retryAfterMs : null;
+    return error;
+  }
+
+  function isRetryableError(error) {
+    if (!error) return false;
+    if (typeof error.retryable === 'boolean') return error.retryable;
+    const message = String(error.message || error);
+    return /timeout|network|failed to fetch|load failed|http 5\d\d|server error|temporar/i.test(message);
+  }
+
+  function computeRetryDelayMs(attemptsMade, retryAfterMs) {
+    const base = Number(CONFIG.DOWNLOAD_RETRY_BASE_MS) || 15000;
+    const max = Number(CONFIG.DOWNLOAD_RETRY_MAX_MS) || 180000;
+    const jitterRatio = Number(CONFIG.DOWNLOAD_RETRY_JITTER);
+    const exponent = Math.max(0, (Number(attemptsMade) || 1) - 1);
+    const exponential = Math.min(max, base * Math.pow(2, exponent));
+    const jitter = Number.isFinite(jitterRatio) ? Math.max(0, Math.min(1, jitterRatio)) : 0;
+    const factor = 1 + ((Math.random() * 2) - 1) * jitter;
+    let delayMs = Math.round(exponential * factor);
+
+    if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) {
+      delayMs = Math.max(delayMs, Math.min(retryAfterMs, 10 * 60 * 1000));
+    }
+
+    return Math.max(1000, delayMs);
+  }
+
+  function formatRetryDelay(ms) {
+    const totalSeconds = Math.max(1, Math.ceil(ms / 1000));
+    if (totalSeconds < 60) return totalSeconds + 's';
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return seconds > 0 ? minutes + 'm ' + seconds + 's' : minutes + 'm';
   }
 
   function hashString(str) {
@@ -1731,12 +1807,12 @@ const ICONS_SYMBOLS = {
       const fileId = this.deriveFileId(url);
       if (!fileId) return Promise.resolve(null);
 
-      return new Promise(function (resolve) {
+      return new Promise(function (resolve, reject) {
         GM_xmlhttpRequest({
           method: 'POST',
           url: 'https://fuckingfast.co/f/' + fileId + '/go',
           data: '',
-          timeout: CONFIG.SIZE_TIMEOUT,
+          timeout: CONFIG.EXTRACTION_TIMEOUT,
           headers: {
             'Accept': '*/*',
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -1747,10 +1823,92 @@ const ICONS_SYMBOLS = {
           onload: function (response) {
             const headers = self.parseHeaders(response.responseHeaders);
             const redirect = headers['hx-redirect'] || headers['location'];
-            resolve(redirect ? redirect.trim() : null);
+            if (redirect && redirect.trim()) {
+              resolve(redirect.trim());
+              return;
+            }
+
+            const status = Number(response.status) || 0;
+            const retryAfterMs = parseRetryAfterMs(headers['retry-after']);
+            if (status >= 200 && status < 300) {
+              resolve(null);
+              return;
+            }
+
+            reject(createDownloadError(
+              status ? 'Server returned HTTP ' + status : 'Network error contacting fuckingfast',
+              {
+                status: status || null,
+                retryable: status ? isRetryableHttpStatus(status) : true,
+                retryAfterMs: retryAfterMs
+              }
+            ));
           },
-          onerror: function () { resolve(null); },
-          ontimeout: function () { resolve(null); }
+          onerror: function () {
+            reject(createDownloadError('Network error contacting fuckingfast', { retryable: true }));
+          },
+          ontimeout: function () {
+            reject(createDownloadError('Request timed out', { retryable: true }));
+          }
+        });
+      });
+    },
+
+    preflightDownloadUrl(url) {
+      const self = this;
+      return new Promise(function (resolve, reject) {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url: url,
+          timeout: CONFIG.PREFLIGHT_TIMEOUT,
+          headers: {
+            'Range': 'bytes=0-0',
+            'Accept': '*/*'
+          },
+          onload: function (response) {
+            const headers = self.parseHeaders(response.responseHeaders);
+            const status = Number(response.status) || 0;
+            const retryAfterMs = parseRetryAfterMs(headers['retry-after']);
+
+            if (!status) {
+              reject(createDownloadError('Network error while checking the download link', {
+                retryable: true
+              }));
+              return;
+            }
+
+            if (status < 200 || status >= 300) {
+              reject(createDownloadError('Server returned HTTP ' + status, {
+                status: status,
+                retryable: isRetryableHttpStatus(status),
+                retryAfterMs: retryAfterMs
+              }));
+              return;
+            }
+
+            const contentType = headers['content-type'] || '';
+            const disposition = headers['content-disposition'] || '';
+            const looksLikeHtml = /text\/html/i.test(contentType) &&
+              !/attachment/i.test(disposition);
+            if (looksLikeHtml) {
+              reject(createDownloadError('Server returned an HTML page instead of a file', {
+                status: status,
+                retryable: true,
+                retryAfterMs: retryAfterMs
+              }));
+              return;
+            }
+
+            resolve({ success: true, status: status });
+          },
+          onerror: function () {
+            reject(createDownloadError('Network error while checking the download link', {
+              retryable: true
+            }));
+          },
+          ontimeout: function () {
+            reject(createDownloadError('Preflight request timed out', { retryable: true }));
+          }
         });
       });
     },
@@ -1813,12 +1971,33 @@ const ICONS_SYMBOLS = {
 
   const Delivery = {
     handOff(url) {
+      // Load the direct URL in a hidden frame instead of navigating the tab.
+      // If the server answers with a 5xx HTML error page, it stays out of the
+      // main document, so the panel and the running queue are not destroyed.
+      const frameName = 'fg-dl-frame-' + Date.now() + '-' +
+        Math.random().toString(36).slice(2, 8);
+      const iframe = document.createElement('iframe');
+      iframe.name = frameName;
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.tabIndex = -1;
+      iframe.style.cssText =
+        'position:fixed;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+
+      const host = document.body || document.documentElement;
+      host.appendChild(iframe);
+
       const anchor = document.createElement('a');
       anchor.href = url;
+      anchor.target = frameName;
       anchor.rel = 'noopener';
-      document.body.appendChild(anchor);
+      anchor.style.display = 'none';
+      host.appendChild(anchor);
       anchor.click();
       anchor.remove();
+
+      setTimeout(function () {
+        try { iframe.remove(); } catch (e) { /* frame may already be gone */ }
+      }, 120000);
     }
   };
 
@@ -1885,12 +2064,12 @@ const ICONS_SYMBOLS = {
     skipped: 'Skipped'
   };
 
-  function statusTag(status, errorMessage) {
+  function statusTag(status, errorMessage, label) {
     const cls = TAG_CLASS[status] || 'fg-tag-skip';
     const spinner = (status === 'processing' || status === 'retrying') ? '<i class="fg-spinner"></i>' : '';
     const title = errorMessage ? ' title="' + escapeHtml(errorMessage) + '"' : '';
     return '<span class="fg-tag ' + cls + '"' + title + '>' + spinner +
-      (STATUS_LABEL[status] || 'Unknown') + '</span>';
+      escapeHtml(label || STATUS_LABEL[status] || 'Unknown') + '</span>';
   }
 
   function sizeLabel(result) {
@@ -2238,7 +2417,7 @@ const ICONS_SYMBOLS = {
    * Status + row updates
    * ------------------------------------------------------------------ */
 
-  function setFileStatus(url, status, errorMessage) {
+  function setFileStatus(url, status, errorMessage, options) {
     const file = findFile(url);
     if (!file) return;
 
@@ -2249,7 +2428,8 @@ const ICONS_SYMBOLS = {
     const actionsCell = file.element.querySelector('.fg-file-actions');
     if (!statusCell || !actionsCell) return;
 
-    statusCell.innerHTML = statusTag(status, errorMessage);
+    const opts = options || {};
+    statusCell.innerHTML = statusTag(status, opts.title || errorMessage, opts.text);
     actionsCell.innerHTML = '';
     actionsCell.classList.remove('always');
 
@@ -2260,6 +2440,14 @@ const ICONS_SYMBOLS = {
       actionsCell.appendChild(retry);
       actionsCell.classList.add('always');
     }
+  }
+
+  function restorePendingRow(url) {
+    const file = findFile(url);
+    if (!file || file.isSkipped) return;
+    setFileStatus(url, CONFIG.STATUS.PENDING);
+    const actionsCell = file.element.querySelector('.fg-file-actions');
+    if (actionsCell) actionsCell.innerHTML = rowActions(false);
   }
 
   /* ------------------------------------------------------------------ *
@@ -2334,28 +2522,107 @@ const ICONS_SYMBOLS = {
     });
   }
 
+  async function waitInterruptible(ms, onTick) {
+    const end = Date.now() + Math.max(0, ms);
+    let nextTickAt = Date.now();
+
+    while (Date.now() < end) {
+      if (state.shouldStop) return false;
+
+      const remaining = end - Date.now();
+      if (typeof onTick === 'function' && Date.now() >= nextTickAt) {
+        onTick(remaining);
+        nextTickAt = Date.now() + 1000;
+      }
+
+      const step = Math.min(200, Math.max(0, remaining));
+      if (step > 0) await delay(step);
+    }
+
+    return !state.shouldStop;
+  }
+
+  async function attemptFileHandoff(url) {
+    const resolved = url.indexOf('/dl/') !== -1
+      ? url
+      : await FuckingFast.resolveDownloadUrl(url);
+    if (!resolved) {
+      throw createDownloadError('Could not resolve a download URL', { retryable: true });
+    }
+    await FuckingFast.preflightDownloadUrl(resolved);
+    Delivery.handOff(resolved);
+    return resolved;
+  }
+
   async function downloadSingle(url) {
     const file = findFile(url);
     if (!file || state.isDownloading) return;
 
     state.isDownloading = true;
-    setFileStatus(url, CONFIG.STATUS.PROCESSING);
-    setStatus('Resolving ' + getFilenameFromUrl(url) + '...');
+    state.shouldStop = false;
+    toggleRunControls(true);
+
+    const maxAttempts = CONFIG.MAX_DOWNLOAD_ATTEMPTS;
+    let lastError = 'Could not resolve a download URL';
+    let stopped = false;
 
     try {
-      const resolved = url.indexOf('/dl/') !== -1 ? url : await FuckingFast.resolveDownloadUrl(url);
-      if (!resolved) throw new Error('Could not resolve a download URL');
-      Delivery.handOff(resolved);
-      setFileStatus(url, CONFIG.STATUS.SUCCESS);
-      Storage.addCompleted(url);
-      Storage.removeFailed(url);
-      setStatus('Handed off ' + getFilenameFromUrl(url));
-    } catch (error) {
-      setFileStatus(url, CONFIG.STATUS.FAILED, error.message);
-      Storage.addFailed(url, error.message);
-      setStatus('Failed: ' + error.message);
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (state.shouldStop) { stopped = true; break; }
+
+        if (attempt === 1) {
+          setFileStatus(url, CONFIG.STATUS.PROCESSING);
+          setStatus('Resolving ' + getFilenameFromUrl(url) + '...');
+        } else {
+          setFileStatus(url, CONFIG.STATUS.RETRYING, lastError, {
+            text: 'Retrying ' + attempt + '/' + maxAttempts
+          });
+          setStatus('[Retry ' + attempt + '/' + maxAttempts + '] ' + getFilenameFromUrl(url));
+        }
+
+        try {
+          await attemptFileHandoff(url);
+          setFileStatus(url, CONFIG.STATUS.SUCCESS);
+          Storage.addCompleted(url);
+          Storage.removeFailed(url);
+          setStatus('Handed off ' + getFilenameFromUrl(url));
+          return;
+        } catch (error) {
+          lastError = (error && error.message) || String(error);
+          if (!isRetryableError(error) || attempt >= maxAttempts) {
+            setFileStatus(url, CONFIG.STATUS.FAILED, lastError, {
+              text: attempt > 1 ? 'Failed after ' + attempt + ' attempts' : 'Failed'
+            });
+            Storage.addFailed(url, lastError);
+            setStatus('Failed: ' + lastError);
+            return;
+          }
+
+          const delayMs = computeRetryDelayMs(attempt, error && error.retryAfterMs);
+          setFileStatus(url, CONFIG.STATUS.RETRYING, lastError, {
+            text: 'Retry ' + (attempt + 1) + '/' + maxAttempts +
+              ' in ' + formatRetryDelay(delayMs)
+          });
+          setStatus(getFilenameFromUrl(url) + ': ' + lastError +
+            '. Retrying in ' + formatRetryDelay(delayMs) + '...');
+          const proceed = await waitInterruptible(delayMs, function (remaining) {
+            setFileStatus(url, CONFIG.STATUS.RETRYING, lastError, {
+              text: 'Retry ' + (attempt + 1) + '/' + maxAttempts +
+                ' in ' + formatRetryDelay(remaining)
+            });
+          });
+          if (!proceed) { stopped = true; break; }
+        }
+      }
+
+      if (stopped) {
+        restorePendingRow(url);
+        setStatus('Stopped');
+      }
     } finally {
       state.isDownloading = false;
+      state.shouldStop = false;
+      toggleRunControls(false);
     }
   }
 
@@ -2372,50 +2639,182 @@ const ICONS_SYMBOLS = {
     state.shouldStop = false;
     toggleRunControls(true);
 
+    const maxAttempts = CONFIG.MAX_DOWNLOAD_ATTEMPTS;
+    const total = files.length;
+    const tasks = files.map(function (file) {
+      return {
+        file: file,
+        url: file.url,
+        state: 'pending',
+        attempts: 0,
+        nextRetryAt: 0,
+        lastError: ''
+      };
+    });
+
     let success = 0;
     let failures = 0;
+    let consecutiveTransientFailures = 0;
+    let dispatchCooldownUntil = 0;
+    let stoppedByUser = false;
 
-    for (let i = 0; i < files.length; i++) {
-      if (state.shouldStop) { setStatus('Stopped after ' + i + ' of ' + files.length + ' files'); break; }
-      const file = files[i];
-      setFileStatus(file.url, CONFIG.STATUS.PROCESSING);
-      setStatus('[' + (i + 1) + '/' + files.length + '] ' + getFilenameFromUrl(file.url));
+    try {
+      while (true) {
+        if (state.shouldStop) {
+          const hasRemaining = tasks.some(function (task) {
+            return task.state === 'pending' ||
+              task.state === 'processing' ||
+              task.state === 'deferred';
+          });
+          if (hasRemaining) stoppedByUser = true;
+          break;
+        }
 
-      try {
-        const resolved = file.url.indexOf('/dl/') !== -1
-          ? file.url
-          : await FuckingFast.resolveDownloadUrl(file.url);
-        if (!resolved) throw new Error('Could not resolve a download URL');
-        Delivery.handOff(resolved);
-        setFileStatus(file.url, CONFIG.STATUS.SUCCESS);
-        Storage.addCompleted(file.url);
-        Storage.removeFailed(file.url);
-        success++;
-      } catch (error) {
-        setFileStatus(file.url, CONFIG.STATUS.FAILED, error.message);
-        Storage.addFailed(file.url, error.message);
-        failures++;
+        const now = Date.now();
+        let task = tasks
+          .filter(function (candidate) {
+            return candidate.state === 'deferred' && candidate.nextRetryAt <= now;
+          })
+          .sort(function (a, b) { return a.nextRetryAt - b.nextRetryAt; })[0];
+
+        if (!task) {
+          const pendingTask = tasks.find(function (candidate) {
+            return candidate.state === 'pending';
+          });
+          if (pendingTask && now >= dispatchCooldownUntil) task = pendingTask;
+        }
+
+        if (!task) {
+          const pendingTask = tasks.find(function (candidate) {
+            return candidate.state === 'pending';
+          });
+          const deferredTasks = tasks.filter(function (candidate) {
+            return candidate.state === 'deferred';
+          });
+
+          if (!pendingTask && deferredTasks.length === 0) break;
+
+          const wakeCandidates = [];
+          if (deferredTasks.length) {
+            wakeCandidates.push(Math.min.apply(null, deferredTasks.map(function (candidate) {
+              return candidate.nextRetryAt;
+            })));
+          }
+          if (pendingTask) wakeCandidates.push(Math.max(now, dispatchCooldownUntil));
+
+          const wakeAt = Math.min.apply(null, wakeCandidates.filter(Number.isFinite));
+          const waitMs = Math.max(0, wakeAt - now);
+          const isCooldown = Boolean(pendingTask) && now < dispatchCooldownUntil &&
+            (!deferredTasks.length || wakeAt === dispatchCooldownUntil);
+          const baseMessage = isCooldown
+            ? 'Server is having problems; waiting before continuing'
+            : 'Waiting for queued retry';
+
+          const proceed = await waitInterruptible(waitMs, function (remaining) {
+            setStatus(baseMessage + ' (' + Math.ceil(remaining / 1000) + 's)');
+          });
+          if (!proceed) continue;
+          continue;
+        }
+
+        task.state = 'processing';
+        const attemptNumber = task.attempts + 1;
+        const isRetry = task.attempts > 0;
+        task.attempts = attemptNumber;
+        const filename = getFilenameFromUrl(task.url);
+
+        if (isRetry) {
+          setFileStatus(task.url, CONFIG.STATUS.RETRYING, task.lastError, {
+            text: 'Retrying ' + attemptNumber + '/' + maxAttempts
+          });
+          setStatus('[Retry ' + attemptNumber + '/' + maxAttempts + '] ' + filename);
+        } else {
+          setFileStatus(task.url, CONFIG.STATUS.PROCESSING);
+          const terminalCount = tasks.filter(function (candidate) {
+            return candidate.state === 'done' || candidate.state === 'failed';
+          }).length;
+          setStatus('[' + Math.min(total, terminalCount + 1) + '/' + total + '] ' + filename);
+        }
+
+        try {
+          await attemptFileHandoff(task.url);
+          task.state = 'done';
+          task.lastError = '';
+          success++;
+          consecutiveTransientFailures = 0;
+          dispatchCooldownUntil = 0;
+          setFileStatus(task.url, CONFIG.STATUS.SUCCESS);
+          Storage.addCompleted(task.url);
+          Storage.removeFailed(task.url);
+          setStatus('Handed off ' + filename);
+        } catch (error) {
+          task.lastError = (error && error.message) || String(error);
+          if (isRetryableError(error) && task.attempts < maxAttempts) {
+            const delayMs = computeRetryDelayMs(task.attempts, error && error.retryAfterMs);
+            task.state = 'deferred';
+            task.nextRetryAt = Date.now() + delayMs;
+
+            consecutiveTransientFailures++;
+            if (consecutiveTransientFailures >= CONFIG.SERVER_FAILURE_COOLDOWN_THRESHOLD) {
+              dispatchCooldownUntil = Date.now() + CONFIG.SERVER_FAILURE_COOLDOWN_MS;
+              consecutiveTransientFailures = 0;
+            }
+
+            setFileStatus(task.url, CONFIG.STATUS.RETRYING, task.lastError, {
+              text: 'Retry ' + (task.attempts + 1) + '/' + maxAttempts +
+                ' in ' + formatRetryDelay(delayMs)
+            });
+            setStatus(filename + ': ' + task.lastError + '. Queued for retry in ' +
+              formatRetryDelay(delayMs) + '; continuing with next file.');
+          } else {
+            task.state = 'failed';
+            failures++;
+            setFileStatus(task.url, CONFIG.STATUS.FAILED, task.lastError, {
+              text: task.attempts > 1 ? 'Failed after ' + task.attempts + ' attempts' : 'Failed'
+            });
+            Storage.addFailed(task.url, task.lastError);
+            setStatus('Failed: ' + filename + ' \u2014 ' + task.lastError);
+          }
+        }
+
+        const hasMore = tasks.some(function (candidate) {
+          return candidate.state === 'pending' || candidate.state === 'deferred';
+        });
+        if (hasMore && !state.shouldStop) {
+          await waitInterruptible(CONFIG.WAIT_BETWEEN);
+        }
       }
 
-      if (i < files.length - 1 && !state.shouldStop) await delay(CONFIG.WAIT_BETWEEN);
-    }
-
-    state.isDownloading = false;
-    toggleRunControls(false);
-
-    const stopped = state.shouldStop;
-    state.shouldStop = false;
-
-    if (stopped) setStatus('Stopped: ' + success + ' handed off, ' + failures + ' failed');
-    else {
-      setStatus('Complete: ' + success + ' handed off, ' + failures + ' failed');
-      notify('Download complete', success + ' handed off, ' + failures + ' failed');
+      if (stoppedByUser) {
+        setStatus('Stopped: ' + success + ' handed off, ' + failures + ' failed');
+      } else {
+        const summary = 'Complete: ' + success + ' handed off, ' + failures + ' failed';
+        setStatus(summary);
+        notify('Download complete', summary);
+      }
+    } catch (error) {
+      setStatus('Download stopped due to an error: ' +
+        ((error && error.message) || error));
+    } finally {
+      tasks.forEach(function (task) {
+        if (task.state === 'processing' || task.state === 'deferred') {
+          restorePendingRow(task.url);
+        }
+      });
+      state.isDownloading = false;
+      state.shouldStop = false;
+      toggleRunControls(false);
     }
   }
 
   function stopDownload() {
     if (!state.isDownloading) return;
     state.shouldStop = true;
+    const stop = state.elements.stopBtn;
+    if (stop) {
+      stop.disabled = true;
+      stop.innerHTML = icon('stop', 'fg-icon-sm') + ' Stopping...';
+    }
     setStatus('Stopping after the current file...');
   }
 
@@ -2841,16 +3240,29 @@ const ICONS_SYMBOLS = {
     button.innerHTML = icon('download', 'fg-icon-sm') + ' Send to downloader';
     button.addEventListener('click', async function () {
       button.disabled = true;
-      button.innerHTML = icon('download', 'fg-icon-sm') + ' Resolving...';
-      try {
-        const resolved = await FuckingFast.resolveDownloadUrl(currentUrl());
-        if (!resolved) throw new Error('No download URL found');
-        Delivery.handOff(resolved);
-        button.innerHTML = icon('check', 'fg-icon-sm') + ' Handed off';
-      } catch (error) {
-        button.innerHTML = icon('alert', 'fg-icon-sm') + ' ' + error.message;
-        button.disabled = false;
+      const maxAttempts = CONFIG.MAX_DOWNLOAD_ATTEMPTS;
+      let lastError = 'No download URL found';
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        button.innerHTML = icon('download', 'fg-icon-sm') +
+          (attempt === 1 ? ' Resolving...' : ' Retrying ' + attempt + '/' + maxAttempts + '...');
+        try {
+          await attemptFileHandoff(currentUrl());
+          button.innerHTML = icon('check', 'fg-icon-sm') + ' Handed off';
+          return;
+        } catch (error) {
+          lastError = (error && error.message) || String(error);
+          if (!isRetryableError(error) || attempt >= maxAttempts) break;
+          const delayMs = computeRetryDelayMs(attempt, error && error.retryAfterMs);
+          button.innerHTML = icon('download', 'fg-icon-sm') +
+            ' Retry ' + (attempt + 1) + '/' + maxAttempts +
+            ' in ' + formatRetryDelay(delayMs);
+          await delay(delayMs);
+        }
       }
+
+      button.innerHTML = icon('alert', 'fg-icon-sm') + ' ' + lastError;
+      button.disabled = false;
     });
 
     root.appendChild(button);
