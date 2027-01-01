@@ -358,7 +358,7 @@ function bindEventHandlers() {
     input.dataset.bound = 'true';
   });
 
-  // Paste page theme (host-page dark mode)
+  // Host-page theme (FitGirl main site + paste dark mode)
   if (elements.hostThemeToggle && !elements.hostThemeToggle.dataset.bound) {
     elements.hostThemeToggle.addEventListener('change', (event) => {
       saveHostThemePreference(event.target.checked);
@@ -477,8 +477,8 @@ async function saveHostThemePreference(enabled) {
 
     if (elements.hostThemeStatus) {
       elements.hostThemeStatus.textContent = next ?
-        'Paste page follows the extension theme.' :
-        'Paste page keeps its own theme.';
+        'FitGirl and paste pages follow the extension theme.' :
+        'FitGirl and paste pages keep their own theme.';
     }
     showStatus(next ? 'Page theme enabled' : 'Page theme disabled', 'success');
   } catch (error) {

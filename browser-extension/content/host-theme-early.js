@@ -1,7 +1,8 @@
 /* content/host-theme-early.js
-   Runs at document_start on the paste host only. Decides whether (and how) the
-   host page is themed and sets `data-fg-host` on <html> before the first paint
-   so host-theme.css applies with no white flash.
+   Runs at document_start on the FitGirl main site, the paste host, and the
+   Tolstoy Comments widget iframe embedded by FitGirl pages. Decides whether
+   (and how) the host page is themed and sets `data-fg-host` on <html> before
+   the first paint so the matching host stylesheet applies with no white flash.
 
    `data-fg-host` is deliberately separate from the `data-fg-theme` attribute
    that shared/theme.js uses for the extension's own panel. Keeping them apart
@@ -14,12 +15,43 @@
 (function () {
   'use strict';
 
-  var HOST = 'paste.fitgirl-repacks.site';
+  var HOSTS = ['fitgirl-repacks.site', 'paste.fitgirl-repacks.site', 'web.tolstoycomments.com'];
   var HOST_ATTR = 'data-fg-host';
   var THEME_KEY = 'theme_mode';        // keep in sync with shared/theme.js
   var PREFS_KEY = 'user_preferences';  // CONFIG.STORAGE_KEYS.USER_PREFERENCES
 
-  if (typeof location === 'undefined' || location.hostname !== HOST) {
+  function isFitGirlHost(hostname) {
+    return hostname === 'fitgirl-repacks.site' ||
+      hostname === 'paste.fitgirl-repacks.site' ||
+      /(^|\.)fitgirl-repacks\.site$/.test(hostname);
+  }
+
+  function isFitGirlTolstoyFrame() {
+    // The widget URL carries the host page in ?p=; document.referrer is a
+    // fallback. Only theme the iframe when a FitGirl page embeds it.
+    try {
+      var pageParam = new URLSearchParams(location.search).get('p');
+      if (pageParam && isFitGirlHost(new URL(pageParam).hostname)) {
+        return true;
+      }
+    } catch (e) {}
+    try {
+      if (document.referrer && isFitGirlHost(new URL(document.referrer).hostname)) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  if (typeof location === 'undefined') {
+    return;
+  }
+
+  var hostname = location.hostname;
+  if (HOSTS.indexOf(hostname) === -1) {
+    return;
+  }
+  if (hostname === 'web.tolstoycomments.com' && !isFitGirlTolstoyFrame()) {
     return;
   }
 

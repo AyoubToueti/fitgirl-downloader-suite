@@ -1,0 +1,340 @@
+/* content/tolstoy-host-theme.css
+   Dark theme for the Tolstoy Comments widget iframe
+   (web.tolstoycomments.com/widget/*) when embedded on FitGirl pages.
+
+   The widget is a cross-origin iframe and renders its own React UI, so the
+   parent page cannot style its contents. host-theme-early.js runs inside the
+   iframe too (manifest all_frames) and sets the same data-fg-host attribute on
+   the iframe's <html>; this stylesheet then overrides the widget's generated
+   theme classes and hardcoded light colours. Scoped to data-fg-host="dark", so
+   other sites embedding Tolstoy Comments are unaffected (the early script only
+   activates for FitGirl pages). */
+
+:root[data-fg-host="dark"] {
+  color-scheme: dark;
+  --fg-tc-bg: #1b1f24;
+  --fg-tc-tooltip: #2a2f36;
+  --fg-tc-surface: #22262c;
+  --fg-tc-border: #2b3037;
+  --fg-tc-border-strong: #3a4048;
+  --fg-tc-text: #e6e9ec;
+  --fg-tc-muted: #9aa3ad;
+  --fg-tc-faint: #7b828b;
+  --fg-tc-link: #6fcf7a;
+  --fg-tc-link-hover: #95e39e;
+  --fg-tc-accent: #2f8f4e;
+  --fg-tc-accent-hover: #3aa35c;
+  --fg-tc-accent-soft: #22262c;
+  --fg-tc-alert: #b6362f;
+}
+
+/* ---------- Page canvas ---------- */
+
+:root[data-fg-host="dark"],
+:root[data-fg-host="dark"] body,
+:root[data-fg-host="dark"] #app,
+:root[data-fg-host="dark"] .app,
+:root[data-fg-host="dark"] .app-toplayout_container {
+  background-color: var(--fg-tc-bg) !important;
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .app-border,
+:root[data-fg-host="dark"] .app.border,
+:root[data-fg-host="dark"] .app-header {
+  border-color: var(--fg-tc-border) !important;
+}
+
+/* The header and editor chrome sit on the same surface as the post content. */
+:root[data-fg-host="dark"] .app-header {
+  background-color: var(--fg-tc-bg) !important;
+}
+
+/* ---------- Generated Tolstoy theme classes ---------- */
+
+:root[data-fg-host="dark"] .s-bg-Background {
+  background-color: var(--fg-tc-bg) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-Background {
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .s-color-BlackDark,
+:root[data-fg-host="dark"] .s-color-Black {
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-BlackMiddle {
+  color: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-BlackLight {
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-BlackDark {
+  background-color: var(--fg-tc-surface) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-Black {
+  background-color: var(--fg-tc-tooltip) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-BlackLight,
+:root[data-fg-host="dark"] .s-bg-BlackLight-before::before {
+  background-color: var(--fg-tc-surface) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-BlackMiddle {
+  background-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-BlackMiddle-before::before {
+  background-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .s-border-BlackDark,
+:root[data-fg-host="dark"] .s-border-BlackMiddle,
+:root[data-fg-host="dark"] .s-border-BlackLight {
+  border-color: var(--fg-tc-border) !important;
+}
+
+:root[data-fg-host="dark"] .s-border-BlackLight-before::before,
+:root[data-fg-host="dark"] .s-border-BlackMiddle-before::before,
+:root[data-fg-host="dark"] .s-border-BlackDark-before::before {
+  border-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-Main,
+:root[data-fg-host="dark"] .s-color-MainDark {
+  color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-MainMiddle {
+  color: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-MainMiddleDark {
+  color: var(--fg-tc-link-hover) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-MainLight {
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-Main {
+  background-color: var(--fg-tc-accent) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-MainDark {
+  background-color: var(--fg-tc-surface) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-MainMiddle,
+:root[data-fg-host="dark"] .s-bg-MainMiddle-before::before {
+  background-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-MainMiddleDark {
+  background-color: var(--fg-tc-accent-hover) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-MainLight {
+  background-color: var(--fg-tc-accent-soft) !important;
+}
+
+:root[data-fg-host="dark"] .s-border-Main,
+:root[data-fg-host="dark"] .s-border-MainDark,
+:root[data-fg-host="dark"] .s-border-MainMiddle,
+:root[data-fg-host="dark"] .s-border-MainMiddleDark,
+:root[data-fg-host="dark"] .s-border-MainLight {
+  border-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .s-color-Alert {
+  color: var(--fg-tc-link-hover) !important;
+}
+
+:root[data-fg-host="dark"] .s-bg-Alert {
+  background-color: var(--fg-tc-alert) !important;
+}
+
+:root[data-fg-host="dark"] .s-border-Alert {
+  border-color: var(--fg-tc-alert) !important;
+}
+
+/* ---------- Links & action text ---------- */
+
+:root[data-fg-host="dark"] a,
+:root[data-fg-host="dark"] .a {
+  color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] a:hover,
+:root[data-fg-host="dark"] .a:hover {
+  color: var(--fg-tc-link-hover) !important;
+  box-shadow: inset 0 -0.05em var(--fg-tc-link) !important;
+}
+
+/* ---------- Header, chat header & editor ---------- */
+
+:root[data-fg-host="dark"] .app-chat-title,
+:root[data-fg-host="dark"] .app-chat__title,
+:root[data-fg-host="dark"] .app-chat-pain {
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .title-text {
+  color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] .app-chat-empty,
+:root[data-fg-host="dark"] .app-chat-penu,
+:root[data-fg-host="dark"] .app-comments-empty,
+:root[data-fg-host="dark"] .app-comments-closed {
+  color: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] .app-chat-editor .border {
+  background-color: var(--fg-tc-surface) !important;
+  border: 1px solid var(--fg-tc-border) !important;
+}
+
+:root[data-fg-host="dark"] .app-chat-editor .textarea,
+:root[data-fg-host="dark"] textarea,
+:root[data-fg-host="dark"] input,
+:root[data-fg-host="dark"] select {
+  background-color: var(--fg-tc-surface) !important;
+  color: var(--fg-tc-text) !important;
+  border-color: var(--fg-tc-border-strong) !important;
+  caret-color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] .app-chat-editor .textarea::placeholder,
+:root[data-fg-host="dark"] textarea::placeholder,
+:root[data-fg-host="dark"] input::placeholder {
+  color: var(--fg-tc-faint) !important;
+}
+
+:root[data-fg-host="dark"] .app-chat-icon-submit svg circle {
+  fill: var(--fg-tc-accent) !important;
+}
+
+:root[data-fg-host="dark"] .app-ava__online {
+  border-color: var(--fg-tc-bg) !important;
+}
+
+:root[data-fg-host="dark"] .app-notification-hover-desc {
+  background-color: var(--fg-tc-tooltip) !important;
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .app-notification-hover-corner {
+  border-left-color: var(--fg-tc-tooltip) !important;
+  border-right-color: var(--fg-tc-tooltip) !important;
+}
+
+/* ---------- Comments ---------- */
+
+:root[data-fg-host="dark"] .app-comment__cloud,
+:root[data-fg-host="dark"] .app-comment__cloud-text,
+:root[data-fg-host="dark"] .app-comment__header,
+:root[data-fg-host="dark"] .app-comment__text {
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .app-comment__root.child.left::before,
+:root[data-fg-host="dark"] .app-comment__root.child.right::before {
+  border-color: var(--fg-tc-border) !important;
+}
+
+:root[data-fg-host="dark"] .app-comment__action-item {
+  color: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] .app-commentrating__item {
+  background-color: var(--fg-tc-bg) !important;
+  color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] .app-commentrating__border {
+  background-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .app-comment__richpreview .card,
+:root[data-fg-host="dark"] .app-comment__richpreview .card-title,
+:root[data-fg-host="dark"] .app-comment__richpreview .card-href,
+:root[data-fg-host="dark"] .app-comment__richpreview .card-desc {
+  color: var(--fg-tc-text) !important;
+}
+
+/* ---------- Buttons & forms ---------- */
+
+:root[data-fg-host="dark"] .app-button {
+  color: #ffffff !important;
+}
+
+:root[data-fg-host="dark"] .app-buttonload .border {
+  color: var(--fg-tc-link) !important;
+  background-color: var(--fg-tc-bg) !important;
+  border-color: var(--fg-tc-accent) !important;
+}
+
+:root[data-fg-host="dark"] .app-buttonload .border:hover {
+  color: #ffffff !important;
+  background-color: var(--fg-tc-accent) !important;
+}
+
+:root[data-fg-host="dark"] .app-custom-username {
+  color: var(--fg-tc-link) !important;
+}
+
+:root[data-fg-host="dark"] .app-custom-nav-bar {
+  border-bottom-color: var(--fg-tc-border) !important;
+}
+
+:root[data-fg-host="dark"] .app-custom-rubric-background {
+  background-color: var(--fg-tc-surface) !important;
+  color: var(--fg-tc-text) !important;
+}
+
+:root[data-fg-host="dark"] .app-self-delete,
+:root[data-fg-host="dark"] .app-self-delete dl,
+:root[data-fg-host="dark"] .app-event__root,
+:root[data-fg-host="dark"] .app-chat,
+:root[data-fg-host="dark"] .app-menu-item {
+  border-color: var(--fg-tc-border) !important;
+}
+
+:root[data-fg-host="dark"] .app-self-delete__open .a {
+  box-shadow: inset 0 -.05em var(--fg-tc-link) !important;
+}
+
+/* ---------- Scrollbars & SVG icons ---------- */
+
+:root[data-fg-host="dark"] .app-scroll-style {
+  scrollbar-color: var(--fg-tc-border-strong) var(--fg-tc-bg) !important;
+}
+
+:root[data-fg-host="dark"] .app-scroll-style::-webkit-scrollbar-track {
+  background-color: var(--fg-tc-bg) !important;
+}
+
+:root[data-fg-host="dark"] .app-scroll-style::-webkit-scrollbar-thumb {
+  background-color: var(--fg-tc-border-strong) !important;
+}
+
+:root[data-fg-host="dark"] .app-scroll-style::-webkit-scrollbar-thumb:hover {
+  background-color: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] svg path[fill="#808080"],
+:root[data-fg-host="dark"] svg circle[fill="#808080"] {
+  fill: var(--fg-tc-muted) !important;
+}
+
+:root[data-fg-host="dark"] ::selection {
+  background-color: var(--fg-tc-accent);
+  color: #ffffff;
+}

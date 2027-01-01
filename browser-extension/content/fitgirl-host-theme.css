@@ -1,0 +1,632 @@
+/* content/fitgirl-host-theme.css
+   Dark theme for the FitGirl main site (fitgirl-repacks.site, WordPress
+   Twenty Fourteen child theme + Shortcodes Ultimate). Injected at
+   document_start alongside host-theme-early.js, which sets data-fg-host on
+   <html> before first paint and keeps it in sync with the popup theme and the
+   host-theme preference.
+
+   Scoped to :root[data-fg-host="dark"]; in light mode the attribute is
+   "light" and none of these overrides apply. The paste host has its own
+   Bootstrap/PrivateBin stylesheet in host-theme.css. */
+
+:root[data-fg-host="dark"] {
+  color-scheme: dark;
+  --fg-host-bg: #0e1114;
+  --fg-host-site: #16191d;
+  --fg-host-surface: #1b1f24;
+  --fg-host-surface-2: #22262c;
+  --fg-host-surface-3: #2a2f36;
+  --fg-host-border: #2b3037;
+  --fg-host-border-strong: #3a4048;
+  --fg-host-text: #e6e9ec;
+  --fg-host-text-soft: #b9c0c8;
+  --fg-host-muted: #9aa3ad;
+  --fg-host-faint: #7b828b;
+  --fg-host-link: #6fcf7a;
+  --fg-host-link-hover: #95e39e;
+  --fg-host-accent: #2f8f4e;
+  --fg-host-accent-hover: #3aa35c;
+  --fg-host-pink: #f887ff;
+}
+
+/* Minimal no-JS fallback so a dark OS doesn't flash white before the script. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-fg-host]) body,
+  html:not([data-fg-host]) body.custom-background {
+    background-color: #0e1114 !important;
+    color: #e6e9ec !important;
+  }
+
+  html:not([data-fg-host]) .site {
+    background-color: #16191d !important;
+  }
+}
+
+/* ---------- Page canvas & layout ---------- */
+
+:root[data-fg-host="dark"] body,
+:root[data-fg-host="dark"] body.custom-background {
+  background-color: var(--fg-host-bg) !important;
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .site {
+  background-color: var(--fg-host-site);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .site:before {
+  background-color: #101317;
+}
+
+:root[data-fg-host="dark"] .site-header,
+:root[data-fg-host="dark"] .site-footer,
+:root[data-fg-host="dark"] #secondary {
+  background-color: #101317;
+  color: var(--fg-host-text-soft);
+}
+
+:root[data-fg-host="dark"] .site-title a {
+  color: var(--fg-host-pink);
+}
+
+:root[data-fg-host="dark"] .site-title a:hover,
+:root[data-fg-host="dark"] .site-title a:focus {
+  color: #ffb0ff;
+}
+
+:root[data-fg-host="dark"] .site-description {
+  color: var(--fg-host-muted);
+}
+
+/* ---------- Links ---------- */
+
+:root[data-fg-host="dark"] a {
+  color: var(--fg-host-link);
+}
+
+:root[data-fg-host="dark"] a:hover,
+:root[data-fg-host="dark"] a:focus {
+  color: var(--fg-host-link-hover);
+}
+
+/* ---------- Header navigation & search ---------- */
+
+:root[data-fg-host="dark"] .site-navigation a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .site-navigation a:hover,
+:root[data-fg-host="dark"] .site-navigation .current_page_item > a,
+:root[data-fg-host="dark"] .site-navigation .current_page_ancestor > a,
+:root[data-fg-host="dark"] .site-navigation .current-menu-item > a,
+:root[data-fg-host="dark"] .site-navigation .current_page_item > a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .site-navigation li,
+:root[data-fg-host="dark"] .primary-navigation .nav-menu,
+:root[data-fg-host="dark"] .secondary-navigation {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-fg-host="dark"] .primary-navigation ul ul,
+:root[data-fg-host="dark"] .secondary-navigation ul ul {
+  background-color: var(--fg-host-surface);
+  border: 1px solid var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .primary-navigation li:hover > a,
+:root[data-fg-host="dark"] .primary-navigation li.focus > a,
+:root[data-fg-host="dark"] .secondary-navigation li:hover > a,
+:root[data-fg-host="dark"] .secondary-navigation li.focus > a {
+  background-color: var(--fg-host-surface-2);
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .primary-navigation ul ul a:hover,
+:root[data-fg-host="dark"] .secondary-navigation ul ul a:hover {
+  background-color: var(--fg-host-surface-3);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .menu-toggle {
+  background-color: var(--fg-host-surface);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .menu-toggle:hover,
+:root[data-fg-host="dark"] .menu-toggle:focus,
+:root[data-fg-host="dark"] .menu-toggle:active {
+  background-color: var(--fg-host-surface-2);
+}
+
+:root[data-fg-host="dark"] .search-toggle {
+  background-color: var(--fg-host-accent);
+}
+
+:root[data-fg-host="dark"] .search-toggle:hover,
+:root[data-fg-host="dark"] .search-toggle.active {
+  background-color: var(--fg-host-accent-hover);
+}
+
+:root[data-fg-host="dark"] .search-box {
+  background-color: var(--fg-host-surface);
+  border-bottom: 1px solid var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .search-box .search-field,
+:root[data-fg-host="dark"] .search-field {
+  background-color: var(--fg-host-bg) !important;
+  border: 1px solid var(--fg-host-border-strong) !important;
+  color: var(--fg-host-text) !important;
+}
+
+:root[data-fg-host="dark"] .search-box .search-field::placeholder,
+:root[data-fg-host="dark"] .search-field::placeholder {
+  color: var(--fg-host-faint);
+}
+
+/* ---------- Post header, meta & content ---------- */
+
+:root[data-fg-host="dark"] .site-content .entry-header,
+:root[data-fg-host="dark"] .site-content .entry-meta,
+:root[data-fg-host="dark"] .site-content .entry-content,
+:root[data-fg-host="dark"] .site-content .entry-summary,
+:root[data-fg-host="dark"] .page-content {
+  background-color: var(--fg-host-surface);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .entry-title,
+:root[data-fg-host="dark"] .entry-title a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .entry-title a:hover,
+:root[data-fg-host="dark"] .entry-title a:focus {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .entry-content h1,
+:root[data-fg-host="dark"] .entry-content h2,
+:root[data-fg-host="dark"] .entry-content h3,
+:root[data-fg-host="dark"] .entry-content h4,
+:root[data-fg-host="dark"] .entry-content h5,
+:root[data-fg-host="dark"] .entry-content h6 {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .entry-meta,
+:root[data-fg-host="dark"] .entry-meta a,
+:root[data-fg-host="dark"] .cat-links a,
+:root[data-fg-host="dark"] .taxonomy-description,
+:root[data-fg-host="dark"] .author-description,
+:root[data-fg-host="dark"] .wp-caption,
+:root[data-fg-host="dark"] .wp-caption-text {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .entry-meta a:hover,
+:root[data-fg-host="dark"] .cat-links a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .entry-meta .tag-links a {
+  background-color: var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .entry-meta .tag-links a:hover {
+  background-color: var(--fg-host-accent);
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] .entry-meta .tag-links a:before {
+  border-right-color: var(--fg-host-border-strong);
+}
+
+:root[data-fg-host="dark"] .entry-meta .tag-links a:hover:before {
+  border-right-color: var(--fg-host-accent);
+}
+
+:root[data-fg-host="dark"] .entry-meta .tag-links a:after {
+  background-color: var(--fg-host-surface);
+}
+
+:root[data-fg-host="dark"] .hentry,
+:root[data-fg-host="dark"] .list-view .site-content .hentry,
+:root[data-fg-host="dark"] .archive-header,
+:root[data-fg-host="dark"] .page-header,
+:root[data-fg-host="dark"] .post-navigation a,
+:root[data-fg-host="dark"] .image-navigation .previous-image,
+:root[data-fg-host="dark"] .image-navigation .next-image,
+:root[data-fg-host="dark"] .content-sidebar,
+:root[data-fg-host="dark"] .site-content blockquote.alignleft,
+:root[data-fg-host="dark"] .site-content blockquote.alignright {
+  border-color: var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .post-thumbnail {
+  background-color: var(--fg-host-surface-2);
+  background-image: none;
+}
+
+/* ---------- Shortcodes Ultimate: spoilers & tabs (direct links) ---------- */
+
+:root[data-fg-host="dark"] .su-spoiler-style-fancy {
+  background-color: #181c21;
+  border-color: var(--fg-host-border);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-style-fancy > .su-spoiler-title {
+  background-color: var(--fg-host-surface-2);
+  border-bottom-color: var(--fg-host-border);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-style-fancy > .su-spoiler-title:hover {
+  background-color: var(--fg-host-surface-3);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-style-simple {
+  border-color: var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-style-simple > .su-spoiler-title {
+  background-color: var(--fg-host-surface-2);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-style-simple > .su-spoiler-content {
+  background-color: var(--fg-host-surface);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-spoiler-content {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-tabs {
+  background-color: var(--fg-host-surface-2);
+}
+
+:root[data-fg-host="dark"] .su-tabs-nav span {
+  color: var(--fg-host-text-soft);
+}
+
+:root[data-fg-host="dark"] .su-tabs-nav span:hover {
+  background-color: var(--fg-host-surface-3);
+}
+
+:root[data-fg-host="dark"] .su-tabs-nav span.su-tabs-current {
+  background-color: var(--fg-host-surface);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .su-tabs-pane {
+  background-color: var(--fg-host-surface);
+  color: var(--fg-host-text);
+}
+
+/* ---------- Inline site widgets / notices ---------- */
+
+:root[data-fg-host="dark"] #jBnskDj9 {
+  background-color: #1b2820 !important;
+  border-color: #355a42 !important;
+  color: #cfe8d3 !important;
+}
+
+:root[data-fg-host="dark"] .wplp_outside {
+  border-color: var(--fg-host-border);
+  background-color: #181c21;
+}
+
+:root[data-fg-host="dark"] .wplp_container .title,
+:root[data-fg-host="dark"] .wpcu_block_title {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .wplp_container .date,
+:root[data-fg-host="dark"] .wplp_container .read-more {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .wplp_container .swiper-button-next,
+:root[data-fg-host="dark"] .wplp_container .swiper-button-prev {
+  color: var(--fg-host-muted) !important;
+}
+
+:root[data-fg-host="dark"] .wp-block-group.has-border-color {
+  border-color: var(--fg-host-border) !important;
+}
+
+/* ---------- Tolstoy Comments iframe (cross-origin) ---------- */
+
+:root[data-fg-host="dark"] iframe[id^="tolstoycommentsiframe"],
+:root[data-fg-host="dark"] iframe[src*="web.tolstoycomments.com"] {
+  background-color: var(--fg-host-surface) !important;
+  color-scheme: dark;
+}
+
+/* ---------- Sidebar widgets ---------- */
+
+:root[data-fg-host="dark"] .content-sidebar {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .widget a,
+:root[data-fg-host="dark"] .widget-title a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .widget a:hover,
+:root[data-fg-host="dark"] .widget-title a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget a {
+  color: var(--fg-host-link);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget .widget-title {
+  border-top-color: var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget .widget-title a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget .widget-title a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .widget_archive li,
+:root[data-fg-host="dark"] .widget_categories li,
+:root[data-fg-host="dark"] .widget_links li,
+:root[data-fg-host="dark"] .widget_meta li,
+:root[data-fg-host="dark"] .widget_nav_menu li,
+:root[data-fg-host="dark"] .widget_pages li,
+:root[data-fg-host="dark"] .widget_calendar thead th,
+:root[data-fg-host="dark"] .widget table,
+:root[data-fg-host="dark"] .widget th,
+:root[data-fg-host="dark"] .widget td {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget_archive li,
+:root[data-fg-host="dark"] .content-sidebar .widget_categories li,
+:root[data-fg-host="dark"] .content-sidebar .widget_links li,
+:root[data-fg-host="dark"] .content-sidebar .widget_meta li,
+:root[data-fg-host="dark"] .content-sidebar .widget_nav_menu li,
+:root[data-fg-host="dark"] .content-sidebar .widget_pages li,
+:root[data-fg-host="dark"] .content-sidebar .widget table,
+:root[data-fg-host="dark"] .content-sidebar .widget th,
+:root[data-fg-host="dark"] .content-sidebar .widget td {
+  border-color: var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget blockquote {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget blockquote cite {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .widget_calendar caption,
+:root[data-fg-host="dark"] .content-sidebar .widget_calendar caption {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget_calendar thead th {
+  background-color: var(--fg-host-surface-2);
+}
+
+/* ---------- Footer ---------- */
+
+:root[data-fg-host="dark"] .site-footer,
+:root[data-fg-host="dark"] .site-info,
+:root[data-fg-host="dark"] .site-info a {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .site-info a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] #supplementary + .site-info {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ---------- Forms, buttons, inputs ---------- */
+
+:root[data-fg-host="dark"] input,
+:root[data-fg-host="dark"] select,
+:root[data-fg-host="dark"] textarea {
+  background-color: var(--fg-host-bg);
+  border: 1px solid var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] input::placeholder,
+:root[data-fg-host="dark"] textarea::placeholder {
+  color: var(--fg-host-faint);
+}
+
+:root[data-fg-host="dark"] input:focus,
+:root[data-fg-host="dark"] select:focus,
+:root[data-fg-host="dark"] textarea:focus {
+  border-color: var(--fg-host-accent-hover);
+}
+
+:root[data-fg-host="dark"] button,
+:root[data-fg-host="dark"] .button,
+:root[data-fg-host="dark"] input[type="button"],
+:root[data-fg-host="dark"] input[type="reset"],
+:root[data-fg-host="dark"] input[type="submit"] {
+  background-color: var(--fg-host-accent);
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] button:hover,
+:root[data-fg-host="dark"] button:focus,
+:root[data-fg-host="dark"] .button:hover,
+:root[data-fg-host="dark"] .button:focus,
+:root[data-fg-host="dark"] input[type="button"]:hover,
+:root[data-fg-host="dark"] input[type="button"]:focus,
+:root[data-fg-host="dark"] input[type="reset"]:hover,
+:root[data-fg-host="dark"] input[type="reset"]:focus,
+:root[data-fg-host="dark"] input[type="submit"]:hover,
+:root[data-fg-host="dark"] input[type="submit"]:focus {
+  background-color: var(--fg-host-accent-hover);
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] .widget-area .widget input,
+:root[data-fg-host="dark"] .widget-area .widget textarea {
+  background-color: var(--fg-host-bg);
+  border-color: var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .content-sidebar .widget input,
+:root[data-fg-host="dark"] .content-sidebar .widget textarea {
+  background-color: var(--fg-host-bg);
+  border-color: var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+/* ---------- Tables, code, quotes ---------- */
+
+:root[data-fg-host="dark"] table,
+:root[data-fg-host="dark"] th,
+:root[data-fg-host="dark"] td {
+  border-color: var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] th {
+  background-color: var(--fg-host-surface-2);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] pre {
+  background-color: var(--fg-host-bg);
+  border-color: var(--fg-host-border);
+  color: var(--fg-host-text-soft);
+}
+
+:root[data-fg-host="dark"] code {
+  background-color: var(--fg-host-surface-2);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] blockquote {
+  color: var(--fg-host-text-soft);
+}
+
+:root[data-fg-host="dark"] blockquote cite,
+:root[data-fg-host="dark"] blockquote small {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] hr {
+  background-color: var(--fg-host-border);
+  border-color: var(--fg-host-border);
+}
+
+/* ---------- Post / page navigation & pagination ---------- */
+
+:root[data-fg-host="dark"] .post-navigation .meta-nav {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .post-navigation a,
+:root[data-fg-host="dark"] .image-navigation a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .post-navigation a:hover,
+:root[data-fg-host="dark"] .image-navigation a:hover {
+  color: var(--fg-host-link-hover);
+}
+
+:root[data-fg-host="dark"] .paging-navigation {
+  border-top-color: var(--fg-host-border-strong);
+}
+
+:root[data-fg-host="dark"] .paging-navigation a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .paging-navigation a:hover {
+  border-top-color: var(--fg-host-accent-hover);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .paging-navigation .page-numbers.current {
+  border-top-color: var(--fg-host-accent);
+}
+
+:root[data-fg-host="dark"] .page-links a,
+:root[data-fg-host="dark"] .page-links > span {
+  background-color: var(--fg-host-surface-2);
+  border-color: var(--fg-host-border-strong);
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .page-links a:hover {
+  background-color: var(--fg-host-accent);
+  border-color: var(--fg-host-accent);
+  color: #ffffff;
+}
+
+/* ---------- Comments ---------- */
+
+:root[data-fg-host="dark"] .comment-list article,
+:root[data-fg-host="dark"] .comment-list .pingback,
+:root[data-fg-host="dark"] .comment-list .trackback {
+  border-top-color: var(--fg-host-border);
+}
+
+:root[data-fg-host="dark"] .comment-author a,
+:root[data-fg-host="dark"] .comment-reply-title small a {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .comment-metadata a,
+:root[data-fg-host="dark"] .comment-list .pingback a,
+:root[data-fg-host="dark"] .comment-list .trackback a,
+:root[data-fg-host="dark"] .comment-notes,
+:root[data-fg-host="dark"] .comment-awaiting-moderation,
+:root[data-fg-host="dark"] .logged-in-as,
+:root[data-fg-host="dark"] .no-comments,
+:root[data-fg-host="dark"] .form-allowed-tags,
+:root[data-fg-host="dark"] .form-allowed-tags code {
+  color: var(--fg-host-muted);
+}
+
+:root[data-fg-host="dark"] .comment-content {
+  color: var(--fg-host-text);
+}
+
+:root[data-fg-host="dark"] .comment-author .avatar {
+  border-color: var(--fg-host-border-strong);
+}
+
+/* ---------- Selection & scrollbars ---------- */
+
+:root[data-fg-host="dark"] ::selection {
+  background-color: var(--fg-host-accent);
+  color: #ffffff;
+}
+
+:root[data-fg-host="dark"] * {
+  scrollbar-color: var(--fg-host-border-strong) var(--fg-host-bg);
+}

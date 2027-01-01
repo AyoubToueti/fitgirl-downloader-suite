@@ -2,7 +2,19 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
-## [Unreleased]
+## [0.4.3] - 2027-01-01
+
+### Added
+
+- **Dark mode for the FitGirl main site.** When the extension theme is dark
+  (chosen explicitly or following the OS in auto mode),
+  `fitgirl-repacks.site` is now themed dark too: page canvas, header,
+  navigation, post headers and entries, Shortcodes Ultimate spoilers and tabs,
+  sidebars, footer, tables, forms and buttons. The embedded Tolstoy Comments
+  widget iframe on post pages is themed dark too, including its header,
+  editor, comments, reply actions and scrollbars. The existing page-theme
+  toggle in the popup now controls both the main FitGirl site and the paste
+  host.
 
 ### Fixed
 

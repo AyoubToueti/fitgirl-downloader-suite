@@ -227,14 +227,22 @@ dark).
 - The theme is applied with a `data-fg-theme` attribute on the document element,
   which is deliberately different from the common `data-theme` so host pages are
   not affected.
-- On `paste.fitgirl-repacks.site` a dark theme also darkens the host page itself
-  (background, navbar, cards, editor, buttons, modals). A separate content
-  script and stylesheet run at `document_start` and set the dedicated
-  `data-fg-host` attribute before the first paint, so the page never flashes
-  white. Only the paste host is restyled; other hosts are untouched.
-- The **Paste page theme** toggle in the popup controls this (`user_preferences`
-  key `hostTheme`, on by default). Turn it off to keep the paste site's own
-  colours; the change applies live without a reload.
+- On `fitgirl-repacks.site` and `paste.fitgirl-repacks.site` a dark theme also
+  darkens the host page itself. The main FitGirl site (WordPress Twenty
+  Fourteen theme and Shortcodes Ultimate) gets a dark page canvas, header,
+  navigation, post headers, entries, spoilers, sidebars, footer, forms and
+  buttons; the paste host gets a dark background, navbar, cards, editor,
+  buttons and modals. The embedded Tolstoy Comments widget iframe on post
+  pages is also darkened; because it is cross-origin, a content script runs
+  inside `web.tolstoycomments.com/widget/*` frames (for FitGirl pages only) and
+  the parent stylesheet darkens the iframe box itself. A separate content
+  script and per-host stylesheet run at `document_start` and set the dedicated
+  `data-fg-host` attribute before the first paint, so no page flashes white.
+  Other hosts are untouched.
+- The **Darken FitGirl pages** toggle in the popup controls this
+  (`user_preferences` key `hostTheme`, on by default). Turn it off to keep the
+  FitGirl and paste sites' own colours (including the comments iframe); the
+  change applies live without a reload.
 
 ## Configuration
 

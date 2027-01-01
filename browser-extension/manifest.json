@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FitGirl Downloader",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "minimum_chrome_version": "121",
   "browser_specific_settings": {
     "gecko": {
@@ -18,7 +18,9 @@
     "tabs"
   ],
   "host_permissions": [
+    "https://fitgirl-repacks.site/*",
     "https://paste.fitgirl-repacks.site/*",
+    "https://web.tolstoycomments.com/widget/*",
     "https://fuckingfast.co/*",
     "https://*.fuckingfast.co/*",
     "https://api.github.com/repos/AyoubToueti/fitgirl-downloader-suite/*"
@@ -73,6 +75,31 @@
       "css": [
         "content/host-theme.css"
       ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://fitgirl-repacks.site/*"
+      ],
+      "js": [
+        "content/host-theme-early.js"
+      ],
+      "css": [
+        "content/fitgirl-host-theme.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://web.tolstoycomments.com/widget/*"
+      ],
+      "js": [
+        "content/host-theme-early.js"
+      ],
+      "css": [
+        "content/tolstoy-host-theme.css"
+      ],
+      "all_frames": true,
       "run_at": "document_start"
     }
   ],
