@@ -27,13 +27,14 @@ It works with whatever you have: GUI download managers are launched with the URL
 2. **Resolves your download manager**: CLI flag > `FG_DOWNLOADER_PATH` env var > `config.json` > auto-detect > interactive prompt
 3. For each `fuckingfast.co` link, the app sends an empty-body **`POST /f/<id>/go`** with a browser `User-Agent`
 4. The server replies with the **direct `dl.fuckingfast.co/...` download URL** in the `HX-Redirect` header
-5. **Hands the URL to your download manager**
+5. **Preflights the direct URL** with a 1-byte ranged GET, catching HTTP errors and HTML error pages before hand-off
+6. **Hands the URL to your download manager**
   - **GUI download managers** (Free Download Manager, Xtreme Download Manager, Persepolis, uGet): launched detached — the download appears in their queue (their own folder settings apply)
   - **Terminal download managers** (aria2, wget, curl): run attached — you watch the progress in this terminal, with `--download-dir` and the real filename passed explicitly (`aria2c --dir ... --out ...`, `wget -P`/`-O`, `curl -o`/`--output-dir`)
-6. **Logs completed URLs** for resume capability (attached runs are tracked by exit code)
-7. **Auto-retries on failures** with exponential backoff (up to 3 attempts for extraction, 2 for launching)
-8. **Monitors connection** and waits for recovery after consecutive failures
-9. Your download manager does the rest: **resumable, fast, batch downloads**
+7. **Logs completed URLs** for resume capability (attached runs are tracked by exit code)
+8. **Auto-retries on failures** with exponential backoff (up to 3 retries for extraction, 2 for launching; each launch retry re-resolves a fresh link, and `Retry-After` is honored)
+9. **Monitors connection** and waits for recovery after consecutive failures
+10. Your download manager does the rest: **resumable, fast, batch downloads**
 
 ---
 
@@ -51,8 +52,9 @@ It works with whatever you have: GUI download managers are launched with the URL
 
 ### Reliability & Resilience
 - **Smart retry logic** — automatic retries with exponential backoff
-  - 3 retries for URL extraction (2s → 4s → 8s delays)
-  - 2 retries for send/launch (1s → 2s delays)
+  - 3 retries for URL extraction (2s → 4s → 8s delays), honoring `Retry-After`; non-retryable HTTP errors fail fast
+  - 2 retries for send/launch (1s → 2s delays); each retry re-resolves a fresh direct link
+- **Direct URL preflight** — every resolved link is checked with a 1-byte ranged GET; HTTP errors and HTML error pages are retried instead of being handed to your download manager
 - **Internet connection monitoring** — checks connectivity before starting
 - **Auto-recovery** — detects 3 consecutive failures and waits for connection restoration
 -  **Configurable timeouts** — default 1000s connection wait, fully customizable
@@ -146,7 +148,7 @@ python fitgirl_downloader.py paste.txt --resume --connection-timeout 600
   - If a line has no fragment (or is a bare URL), the app asks the server with a **1-byte ranged request** and reads the real name from `Content-Disposition`
 5. **POST `/f/<id>/go`** for each link silently (no browser, no page fetch)
 6. **Read the direct tokenized `dl.fuckingfast.co/...` URL** from the `HX-Redirect` header
-7. **Retry on failures** — automatic retries with exponential backoff
+7. **Preflight and retry** — each direct URL gets a 1-byte ranged GET; transient failures retry with a fresh link using exponential backoff and `Retry-After`
 8. **Monitor connection** — re-checks and waits if 3 consecutive failures occur
 9. **Launch/hand off** each URL to the download manager
 10. **Log progress** — saves completed/failed URLs with timestamps
@@ -272,7 +274,7 @@ Your file must contain lines like:
 - https://fuckingfast.co/ntd5eex141lw#Nobody_Wants_to_Die_--_fitgirl-repacks.site_--_.part02.rar
 ```
 
-> The filename after `#` is **ignored** — only the base URL is used.
+> The filename after `#` is used as the real archive name; if omitted, it is read from the server's `Content-Disposition` header.
 
 ---
 

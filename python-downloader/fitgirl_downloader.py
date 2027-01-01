@@ -24,7 +24,8 @@ import argparse
 import subprocess
 import json
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from functools import wraps
 from urllib.parse import urlsplit, urlunsplit, unquote
 from urllib.request import Request, build_opener, install_opener, HTTPError, URLError
@@ -36,6 +37,8 @@ MAX_RETRIES_EXTRACTION = 3
 MAX_RETRIES_FDM = 2
 RETRY_BASE_DELAY_EXTRACTION = 2
 RETRY_BASE_DELAY_FDM = 1
+RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
+RETRY_AFTER_MAX_DELAY = 10 * 60
 CONNECTIVITY_CHECK_TIMEOUT = 5
 CONSECUTIVE_FAILURES_THRESHOLD = 3
 CONNECTION_WAIT_TIMEOUT = 1000
@@ -239,22 +242,76 @@ def wait_for_connection(max_wait=CONNECTION_WAIT_TIMEOUT):
             return False
 
 
-def retry_with_backoff(max_retries, base_delay, exceptions=(Exception,)):
-    """Decorator to retry a function with exponential backoff."""
+class DownloadUrlError(Exception):
+    """A direct download URL failed preflight (HTTP/network/HTML page)."""
+
+    def __init__(self, message, status=None, retry_after=None):
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
+
+def parse_retry_after(value):
+    """Parse a Retry-After header (delay-seconds or HTTP-date) into seconds."""
+    if not value:
+        return None
+    text = str(value).strip()
+    try:
+        return max(0.0, float(text))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(text)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def retry_after_seconds(exc):
+    """Extract Retry-After from a custom error or urllib HTTPError."""
+    retry_after = getattr(exc, "retry_after", None)
+    if retry_after is not None:
+        return retry_after
+    headers = getattr(exc, "headers", None)
+    if headers:
+        return parse_retry_after(headers.get("Retry-After"))
+    return None
+
+
+def is_retryable_http_error(exc):
+    """Retry transient HTTP statuses and network errors only."""
+    if isinstance(exc, HTTPError):
+        return exc.code in RETRYABLE_HTTP_STATUSES
+    return isinstance(exc, (URLError, socket.error, TimeoutError))
+
+
+def retry_with_backoff(max_retries, base_delay, exceptions=(Exception,), retry_if=None):
+    """Decorator to retry a function with exponential backoff.
+
+    max_retries counts retries after the initial attempt, so the function runs
+    at most max_retries + 1 times. Retry-After headers are honored.
+    """
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            for attempt in range(1, max_retries + 1):
+            attempts = max_retries + 1
+            for attempt in range(1, attempts + 1):
                 try:
                     return func(*args, **kwargs)
                 except exceptions as exc:
-                    if attempt < max_retries:
-                        delay = base_delay * (2 ** (attempt - 1))
-                        print(f"  🔄  Retry {attempt}/{max_retries} after {delay}s: {type(exc).__name__}")
-                        time.sleep(delay)
-                    else:
-                        print(f"  ❌  Failed after {max_retries} attempts: {exc}")
+                    if retry_if is not None and not retry_if(exc):
                         raise
+                    if attempt >= attempts:
+                        print(f"  ❌  Failed after {attempts} attempts: {exc}")
+                        raise
+                    delay = base_delay * (2 ** (attempt - 1))
+                    retry_after = retry_after_seconds(exc)
+                    if retry_after is not None:
+                        delay = max(delay, min(retry_after, RETRY_AFTER_MAX_DELAY))
+                    print(f"  🔄  Retry {attempt}/{max_retries} after {delay:g}s: {type(exc).__name__}")
+                    time.sleep(delay)
             return None
         return wrapper
     return decorator
@@ -354,7 +411,8 @@ def extract_file_id(page_url):
 @retry_with_backoff(
     max_retries=MAX_RETRIES_EXTRACTION,
     base_delay=RETRY_BASE_DELAY_EXTRACTION,
-    exceptions=(HTTPError, URLError, socket.error, TimeoutError)
+    exceptions=(HTTPError, URLError, socket.error, TimeoutError),
+    retry_if=is_retryable_http_error,
 )
 def extract_real_download_url(page_url):
     """Resolve the direct download URL for a fuckingfast.co file link.
@@ -562,32 +620,65 @@ def parse_content_disposition(value):
     return None
 
 
-def fetch_content_filename(download_url):
-    """Best-effort real filename from the hardware CDN headers.
+def probe_download_url(download_url):
+    """Preflight a resolved direct URL with a 1-byte ranged GET.
 
-    A 1-byte ranged request returns the Content-Disposition header without
-    transferring the file. Swallow-any-failure: the caller falls back to a
-    token-named file or plain argv when this returns None.
+    Returns the server-provided filename (or None). Raises DownloadUrlError
+    for HTTP/network failures or an HTML error page so callers can re-resolve
+    a fresh link instead of handing a broken URL to the download manager.
     """
     request = Request(download_url, headers={
         "User-Agent": BROWSER_UA,
         "Range": "bytes=0-0",
+        "Accept": "*/*",
     })
     try:
         with _opener.open(request, timeout=TIMEOUT) as response:
-            return sanitize_filename(
-                parse_content_disposition(response.headers.get("Content-Disposition"))
+            content_type = response.headers.get("Content-Type", "") or ""
+            disposition = response.headers.get("Content-Disposition", "") or ""
+            looks_like_html = (
+                "text/html" in content_type.lower()
+                and "attachment" not in disposition.lower()
             )
+            if looks_like_html:
+                raise DownloadUrlError(
+                    "Server returned an HTML page instead of a file",
+                    status=getattr(response, "status", None),
+                )
+            return sanitize_filename(parse_content_disposition(disposition))
+    except DownloadUrlError:
+        raise
+    except HTTPError as exc:
+        retry_after = (
+            parse_retry_after(exc.headers.get("Retry-After"))
+            if exc.headers else None
+        )
+        raise DownloadUrlError(
+            f"Server returned HTTP {exc.code}",
+            status=exc.code,
+            retry_after=retry_after,
+        ) from exc
+    except (URLError, socket.error, TimeoutError) as exc:
+        raise DownloadUrlError(f"Network error: {exc}") from exc
+
+
+def fetch_content_filename(download_url):
+    """Best-effort real filename from the CDN headers."""
+    try:
+        return probe_download_url(download_url)
     except Exception:
         return None
 
 
 def resolve_filename(download_url, fragment_name=None):
-    """Real filename for a resolved direct URL: paste fragment first, headers second."""
+    """Real filename for a direct URL: paste fragment first, headers second.
+
+    The preflight runs even when the fragment already gives a filename, so a
+    5xx/HTML response is caught before launching the download manager.
+    """
     from_fragment = sanitize_filename(fragment_name)
-    if from_fragment:
-        return from_fragment
-    return fetch_content_filename(download_url)
+    header_name = probe_download_url(download_url)
+    return from_fragment or header_name
 
 
 def build_launcher_argv(launcher, url, dest_dir=None, filename=None):
@@ -728,51 +819,97 @@ def process_urls(entries, launcher, args, dry_run=False, resume=False, dest_dir=
     consecutive_failures = 0
     last_was_attached = False
 
+    max_send_attempts = 1 if dry_run else (MAX_RETRIES_FDM + 1)
+
     for index, (base_url, fragment_name) in enumerate(entries_to_process, 1):
         print(f"\n[{index}/{len(entries_to_process)}]")
 
-        try:
-            real_url = extract_real_download_url(base_url)
+        outcome = None
+        failure_message = None
 
-            if real_url:
-                filename = resolve_filename(real_url, fragment_name)
-                try:
-                    ok = send_to_downloader(
-                        launcher, real_url, filename=filename,
-                        dest_dir=dest_dir, dry_run=dry_run,
-                    )
-                    if ok:
-                        if not dry_run:
-                            save_completed_url(base_url)
-                        success += 1
-                        consecutive_failures = 0
-                    else:
-                        if not dry_run:
-                            save_failed_url(base_url, f"{launcher['display']} exited with an error")
-                        send_failures += 1
-                        consecutive_failures += 1
-                except KeyboardInterrupt:
-                    print(f"\n🛑 Operation aborted by user.")
-                    aborted = True
-                    break
-                except Exception as exc:
-                    print(f"  ❌ Send failed after retries: {exc}")
-                    if not dry_run:
-                        save_failed_url(base_url, f"Send error: {exc}")
-                    send_failures += 1
-                    consecutive_failures += 1
-            else:
+        for send_attempt in range(1, max_send_attempts + 1):
+            try:
+                real_url = extract_real_download_url(base_url)
+            except KeyboardInterrupt:
+                print("\n🛑 Operation aborted by user.")
+                outcome = "aborted"
+                break
+            except Exception as exc:
+                print(f"  ❌ Extraction failed: {exc}")
+                outcome = "extraction"
+                failure_message = f"Extraction error: {exc}"
+                break
+
+            if not real_url:
                 print(paint_warn("  ⚠️ Skipped (no URL extracted)"))
-                if not dry_run:
-                    save_failed_url(base_url, "No direct URL resolved")
-                extraction_failures += 1
-                consecutive_failures += 1
+                outcome = "extraction"
+                failure_message = "No direct URL resolved"
+                break
 
-        except Exception as exc:
-            print(f"  ❌ Extraction failed after retries: {exc}")
+            send_retry_after = None
+            try:
+                filename = resolve_filename(real_url, fragment_name)
+                send_ok = send_to_downloader(
+                    launcher, real_url, filename=filename,
+                    dest_dir=dest_dir, dry_run=dry_run,
+                )
+                failure_message = (
+                    None if send_ok
+                    else f"{launcher['display']} exited with an error"
+                )
+            except KeyboardInterrupt:
+                print("\n🛑 Operation aborted by user.")
+                outcome = "aborted"
+                break
+            except DownloadUrlError as exc:
+                print(f"  ❌ Direct link preflight failed: {exc}")
+                send_ok = False
+                failure_message = f"Send error: {exc}"
+                send_retry_after = exc.retry_after
+            except Exception as exc:
+                print(f"  ❌ Send failed: {exc}")
+                send_ok = False
+                failure_message = f"Send error: {exc}"
+
+            if send_ok:
+                outcome = "success"
+                break
+
+            if send_attempt < max_send_attempts:
+                delay = RETRY_BASE_DELAY_FDM * (2 ** (send_attempt - 1))
+                if send_retry_after is not None:
+                    delay = max(delay, min(send_retry_after, RETRY_AFTER_MAX_DELAY))
+                print(
+                    f"  🔄  Retrying with a fresh link in {delay:g}s "
+                    f"({send_attempt}/{MAX_RETRIES_FDM})..."
+                )
+                time.sleep(delay)
+                continue
+
+            print(
+                f"  ❌ Send failed after {max_send_attempts} attempts: "
+                f"{failure_message}"
+            )
+            outcome = "send"
+            break
+
+        if outcome == "aborted":
+            aborted = True
+            break
+        if outcome == "success":
             if not dry_run:
-                save_failed_url(base_url, f"Extraction error: {exc}")
+                save_completed_url(base_url)
+            success += 1
+            consecutive_failures = 0
+        elif outcome == "extraction":
+            if not dry_run:
+                save_failed_url(base_url, failure_message)
             extraction_failures += 1
+            consecutive_failures += 1
+        else:
+            if not dry_run:
+                save_failed_url(base_url, failure_message)
+            send_failures += 1
             consecutive_failures += 1
 
         if consecutive_failures >= CONSECUTIVE_FAILURES_THRESHOLD:
