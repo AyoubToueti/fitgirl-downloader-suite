@@ -79,9 +79,10 @@
     root.setAttribute(HOST_ATTR, resolved());
   }
 
-  // First paint: assume the default (host theming on, theme follows the OS).
-  // This is synchronous, so the stylesheet matches on the very first paint.
-  root.setAttribute(HOST_ATTR, systemMode());
+  // Start dark synchronously so a saved dark preference does not flash light
+  // while the asynchronous storage read is pending. A saved light preference
+  // or disabled host theme is applied as soon as storage resolves.
+  root.setAttribute(HOST_ATTR, 'dark');
 
   // Refine from the saved theme and preference.
   function readState() {

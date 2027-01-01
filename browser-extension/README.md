@@ -237,7 +237,9 @@ dark).
   inside `web.tolstoycomments.com/widget/*` frames (for FitGirl pages only) and
   the parent stylesheet darkens the iframe box itself. A separate content
   script and per-host stylesheet run at `document_start` and set the dedicated
-  `data-fg-host` attribute before the first paint, so no page flashes white.
+  `data-fg-host` attribute before the first paint. Host pages start dark while
+  the saved preference loads; an explicit light preference or disabled host
+  theming is applied immediately after that asynchronous read.
   Other hosts are untouched.
 - The **Darken FitGirl pages** toggle in the popup controls this
   (`user_preferences` key `hostTheme`, on by default). Turn it off to keep the

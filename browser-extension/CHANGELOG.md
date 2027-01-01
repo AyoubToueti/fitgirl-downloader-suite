@@ -2,6 +2,14 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
+## [0.4.4] - 2027-01-01
+
+### Fixed
+
+- **FitGirl pages start dark while the saved theme loads.** This avoids a
+  light-to-dark flash when dark mode is selected. A saved light preference or
+  disabled host theming is applied once extension storage is read.
+
 ## [0.4.3] - 2027-01-01
 
 ### Added
