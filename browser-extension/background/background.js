@@ -1011,6 +1011,7 @@ async function handlePreflightDownloadUrl(request, sendResponse) {
     const contentType = response.headers.get('content-type') || '';
     const contentDisposition = response.headers.get('content-disposition') || '';
     const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
+    const totalBytes = parseResponseTotalBytes(response.headers, status);
 
     // Release the connection without downloading the file.
     try {
@@ -1046,7 +1047,7 @@ async function handlePreflightDownloadUrl(request, sendResponse) {
       return;
     }
 
-    sendResponse({ success: true, status });
+    sendResponse({ success: true, status, totalBytes });
   } catch (error) {
     cleanup();
     const aborted = error?.name === 'AbortError';
@@ -1058,6 +1059,16 @@ async function handlePreflightDownloadUrl(request, sendResponse) {
       error: aborted ? 'Request timeout' : ('Network error: ' + (error?.message || 'unknown'))
     });
   }
+}
+
+function parseResponseTotalBytes(headers, status) {
+  const contentRange = headers.get('Content-Range') || '';
+  const rangeMatch = /\/(\d+)\s*$/.exec(contentRange);
+  const value = rangeMatch
+    ? rangeMatch[1]
+    : (status === 200 ? headers.get('Content-Length') : null);
+  const totalBytes = Number(value);
+  return Number.isSafeInteger(totalBytes) && totalBytes > 0 ? totalBytes : null;
 }
 
 function downloadStartedAtMs(item) {

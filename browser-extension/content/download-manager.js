@@ -105,6 +105,7 @@ function formatSpeed(bytesPerSecond) {
 class FitGirlDownloadManager {
   constructor(downloader) {
     this.downloader = downloader;
+    this.pendingSizeWrites = new Map();
   }
 
   icon(name, sizeClass) {
@@ -269,6 +270,7 @@ class FitGirlDownloadManager {
 
   async waitForDownloadCompletion(downloadId, options = {}) {
     const pollInterval = Number(CONFIG.DOWNLOAD_POLL_INTERVAL_MS) || 1000;
+    let lastRecordedTotalBytes = 0;
 
     while (true) {
       const response = await this.sendRuntimeMessage({
@@ -287,6 +289,17 @@ class FitGirlDownloadManager {
         throw createDownloadError('Download record not found', { retryable: true });
       }
 
+      const totalBytes = Number(item.totalBytes);
+      if (
+        options.originalUrl &&
+        Number.isSafeInteger(totalBytes) &&
+        totalBytes > 0 &&
+        totalBytes !== lastRecordedTotalBytes
+      ) {
+        lastRecordedTotalBytes = totalBytes;
+        this.recordDownloadedSize(options.originalUrl, totalBytes, 'download-response');
+      }
+
       if (item.state === 'complete') {
         return { complete: true, handedOff: false, item };
       }
@@ -301,6 +314,51 @@ class FitGirlDownloadManager {
       }
 
       await new Promise((resolve) => setTimeout(resolve, pollInterval));
+    }
+  }
+
+  recordDownloadedSize(originalUrl, rawBytes, source) {
+    const bytes = Number(rawBytes);
+    if (!originalUrl || !Number.isSafeInteger(bytes) || bytes <= 0) return;
+
+    const pending = this.pendingSizeWrites.get(originalUrl);
+    if (pending?.bytes === bytes) return;
+
+    const previousWrite = pending?.promise || Promise.resolve();
+    const promise = previousWrite
+      .then(() => this.persistDownloadedSize(originalUrl, bytes, source))
+      .finally(() => {
+        if (this.pendingSizeWrites.get(originalUrl)?.promise === promise) {
+          this.pendingSizeWrites.delete(originalUrl);
+        }
+      });
+
+    this.pendingSizeWrites.set(originalUrl, { bytes, promise });
+  }
+
+  async persistDownloadedSize(originalUrl, bytes, source) {
+    try {
+      const pageState = await this.downloader.loadPageState();
+      const current = pageState.sizeResults?.[originalUrl];
+      if (
+        current?.status === CONFIG.SIZE_STATUS.KNOWN &&
+        current.bytes === bytes
+      ) {
+        return;
+      }
+
+      const result = {
+        status: CONFIG.SIZE_STATUS.KNOWN,
+        bytes,
+        source
+      };
+      this.downloader.applySizeResults({
+        ...(pageState.sizeResults || {}),
+        [originalUrl]: result
+      });
+      await this.downloader.saveSizeResults({ [originalUrl]: result });
+    } catch (error) {
+      console.error('Failed to save downloaded file size for ' + originalUrl + ':', error);
     }
   }
 
@@ -717,7 +775,8 @@ class FitGirlDownloadManager {
     const startMonitorForTask = (task, monitor) => {
       const reporter = this.createProgressReporter(task.url);
       const monitorPromise = this.waitForDownloadCompletion(monitor.downloadId, {
-        onUpdate: reporter
+        onUpdate: reporter,
+        originalUrl: task.url
       }).then(
         () => handleTaskSuccess(task),
         (error) => handleTaskFailure(task, error)
@@ -941,7 +1000,8 @@ class FitGirlDownloadManager {
     const onUpdate = options.onUpdate || this.createProgressReporter(originalUrl);
 
     if (this.downloader.downloadMethod === CONFIG.DOWNLOAD_METHODS.NATIVE) {
-      await this.preflightDownloadUrl(downloadUrl);
+      const preflight = await this.preflightDownloadUrl(downloadUrl);
+      this.recordDownloadedSize(originalUrl, preflight.totalBytes, 'preflight-response');
       const handoffStartedAt = Date.now();
       this.triggerNativeDownload(downloadUrl);
       const found = await this.detectNativeDownload(downloadUrl, handoffStartedAt);
@@ -964,7 +1024,7 @@ class FitGirlDownloadManager {
         };
       }
 
-      await this.waitForDownloadCompletion(found.id, { onUpdate });
+      await this.waitForDownloadCompletion(found.id, { onUpdate, originalUrl });
       await this.downloader.logSuccess(originalUrl);
       return { complete: true };
     }
@@ -1002,7 +1062,7 @@ class FitGirlDownloadManager {
       };
     }
 
-    await this.waitForDownloadCompletion(response.downloadId, { onUpdate });
+    await this.waitForDownloadCompletion(response.downloadId, { onUpdate, originalUrl });
     await this.downloader.logSuccess(originalUrl);
     return { complete: true };
   }
