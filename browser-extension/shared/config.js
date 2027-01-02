@@ -60,6 +60,11 @@ const CONFIG = {
     MODAL: 'modal',
     INLINE: 'inline'
   },
+  UI_MODE_PREFERENCE_KEYS: {
+    DEFAULT: 'uiMode',
+    FITGIRL: 'fitgirlUiMode',
+    FUCKINGFAST: 'fuckingfastUiMode'
+  },
   DEFAULT_UI_MODE: 'modal',
   
   // Status types

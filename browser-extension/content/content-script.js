@@ -23,10 +23,15 @@ const FeedbackManagerClass = typeof FitGirlFeedbackManager === 'function' ? FitG
 const SizeComputeManagerClass = typeof FitGirlSizeComputeManager === 'function' ? FitGirlSizeComputeManager : null;
 
 class FitGirlDownloader {
-  constructor() {
+  constructor(options = {}) {
     this.helpers = HelpersClass ? new HelpersClass() : null;
     this.currentPage = window.location.href;
-    this.pageHash = this.hashString(this.currentPage);
+    this.fitGirlSection = options.fitGirlSection || null;
+    this.spoilerIndex = Number.isInteger(options.spoilerIndex) ? options.spoilerIndex : 0;
+    const pageStateIdentity = this.spoilerIndex > 0
+      ? `${this.currentPage}#fg-spoiler-${this.spoilerIndex}`
+      : this.currentPage;
+    this.pageHash = this.hashString(pageStateIdentity);
     this.isProcessing = false;
     this.shouldStop = false;
     this.initialized = false;
@@ -35,6 +40,7 @@ class FitGirlDownloader {
     
     // Cache DOM elements
     this.cachedElements = {};
+    this.mainUIElement = null;
     
     // Debounced functions
     this.debouncedSaveSelections = this.debounce(() => this.saveSelections(), 500);
@@ -83,8 +89,28 @@ class FitGirlDownloader {
   }
 
   getMainUIElement() {
-    const uiInstances = Array.from(document.querySelectorAll('.fg-download-ui'));
+    if (this.mainUIElement?.isConnected) {
+      return this.mainUIElement;
+    }
 
+    const scopes = [
+      this.modalUI?.modalBody,
+      this.fitGirlSection
+    ].filter(Boolean);
+
+    for (const scope of scopes) {
+      const ui = scope.querySelector('.fg-download-ui');
+      if (ui) {
+        this.mainUIElement = ui;
+        return ui;
+      }
+    }
+
+    if (this.fitGirlSection) {
+      return null;
+    }
+
+    const uiInstances = Array.from(document.querySelectorAll('.fg-download-ui'));
     if (uiInstances.length > 1) {
       // Keep the first rendered instance and prune extras to enforce singleton UI.
       uiInstances.slice(1).forEach((node) => node.remove());
@@ -147,7 +173,11 @@ class FitGirlDownloader {
   }
 
   isFitGirlPage() {
-    return this.pageUIManager?.isFitGirlPage() ?? window.location.hostname.includes('fitgirl-repacks.site');
+    return this.pageUIManager?.isFitGirlPage() ?? window.location.hostname === CONFIG.PATTERNS.FITGIRL_SITE;
+  }
+
+  isPastePage() {
+    return this.pageUIManager?.isPastePage() ?? window.location.hostname === 'paste.fitgirl-repacks.site';
   }
 
   isFuckingFastPage() {
@@ -184,25 +214,25 @@ class FitGirlDownloader {
   }
 
   cacheElements() {
+    const root = this.getMainUIElement() || this.fitGirlSection || document;
     this.cachedElements = {
-      fileList: document.querySelector('.fg-file-list'),
-      startBtn: document.querySelector('.fg-start-btn'),
-      stopBtn: document.querySelector('.fg-stop-btn'),
-      fileSearchInput: document.querySelector('.fg-file-search-input'),
-      toggleSelectCheckbox: document.querySelector('.fg-toggle-select-checkbox'),
-      toggleSelectText: document.querySelector('.fg-toggle-select-text'),
-      resetBtn: document.querySelector('.fg-reset-selection'),
-      clearPageBtn: document.querySelector('.fg-clear-page'),
-      toggleLinksBtn: document.querySelector('.fg-toggle-links'),
-      counterText: document.querySelector('.fg-counter-text'),
-      statusText: document.querySelector('.fg-status-text'),
-      progressFill: document.querySelector('.fg-progress-fill'),
-      progressText: document.querySelector('.fg-progress-text'),
-      calcSizesBtn: document.querySelector('.fg-calc-sizes-btn'),
-      cancelSizesBtn: document.querySelector('.fg-cancel-sizes-btn'),
-
-      sizeProgressText: document.querySelector('.fg-size-progress-text'),
-      packageSummary: document.querySelector('.fg-package-summary')
+      fileList: root.querySelector('.fg-file-list'),
+      startBtn: root.querySelector('.fg-start-btn'),
+      stopBtn: root.querySelector('.fg-stop-btn'),
+      fileSearchInput: root.querySelector('.fg-file-search-input'),
+      toggleSelectCheckbox: root.querySelector('.fg-toggle-select-checkbox'),
+      toggleSelectText: root.querySelector('.fg-toggle-select-text'),
+      resetBtn: root.querySelector('.fg-reset-selection'),
+      clearPageBtn: root.querySelector('.fg-clear-page'),
+      toggleLinksBtn: root.querySelector('.fg-toggle-links'),
+      counterText: root.querySelector('.fg-counter-text'),
+      statusText: root.querySelector('.fg-status-text'),
+      progressFill: root.querySelector('.fg-progress-fill'),
+      progressText: root.querySelector('.fg-progress-text'),
+      calcSizesBtn: root.querySelector('.fg-calc-sizes-btn'),
+      cancelSizesBtn: root.querySelector('.fg-cancel-sizes-btn'),
+      sizeProgressText: root.querySelector('.fg-size-progress-text'),
+      packageSummary: root.querySelector('.fg-package-summary')
     };
   }
 
@@ -754,9 +784,24 @@ class FitGirlDownloader {
   }
 }
 
-// Initialize only if not already initialized
-if (!window.fitGirlDownloaderInstance) {
-  window.fitGirlDownloaderInstance = new FitGirlDownloader();
+// A FitGirl post can contain multiple game spoilers, each with its own link
+// list and saved selection. Other supported pages keep a single downloader.
+if (!window.fitGirlDownloaderInstances) {
+  const isFitGirlPage = window.location.hostname === CONFIG.PATTERNS.FITGIRL_SITE;
+  const fitGirlSections = isFitGirlPage
+    ? Array.from(document.querySelectorAll('.su-spoiler.dlinks'))
+      .map((spoiler) => spoiler.querySelector(':scope > .su-spoiler-content'))
+      .filter((section) => section?.querySelector('a[href*="fuckingfast.co"]'))
+    : [];
+  const instances = fitGirlSections.length > 0
+    ? fitGirlSections.map((fitGirlSection, spoilerIndex) => new FitGirlDownloader({
+        fitGirlSection,
+        spoilerIndex
+      }))
+    : [new FitGirlDownloader()];
+
+  window.fitGirlDownloaderInstances = instances;
+  window.fitGirlDownloaderInstance = instances[0];
 
   // On unload only flush pending storage writes. Never tear down the DOM UI
   // here: FDM-style download hand-offs navigate the top document to a
@@ -764,13 +809,13 @@ if (!window.fitGirlDownloaderInstance) {
   // attempt even though the document survives. Destroying the UI would leave
   // a live page with no extension UI until the user reloads.
   window.addEventListener('beforeunload', () => {
-    const instance = window.fitGirlDownloaderInstance;
-    if (!instance) return;
-    try {
-      instance.flushPendingStorageWrites(true);
-    } catch (e) {
-      // Storage may already be unavailable during unload; nothing to do.
-    }
+    window.fitGirlDownloaderInstances?.forEach((instance) => {
+      try {
+        instance.flushPendingStorageWrites(true);
+      } catch (e) {
+        // Storage may already be unavailable during unload; nothing to do.
+      }
+    });
   });
 }
 

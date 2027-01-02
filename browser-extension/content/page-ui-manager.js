@@ -37,6 +37,16 @@ class FitGirlPageUIManager {
     return this.downloader.uiMode === CONFIG.UI_MODES.MODAL;
   }
 
+  getUIModePreferenceKey() {
+    if (this.isFitGirlPage()) {
+      return CONFIG.UI_MODE_PREFERENCE_KEYS.FITGIRL;
+    }
+    if (this.isFuckingFastPage() || this.isPastePage()) {
+      return CONFIG.UI_MODE_PREFERENCE_KEYS.FUCKINGFAST;
+    }
+    return CONFIG.UI_MODE_PREFERENCE_KEYS.DEFAULT;
+  }
+
   async loadUIModePreference() {
     this.downloader.uiMode = this.normalizeUIMode(CONFIG.DEFAULT_UI_MODE);
 
@@ -51,7 +61,8 @@ class FitGirlPageUIManager {
       }
 
       const prefs = response.data[CONFIG.STORAGE_KEYS.USER_PREFERENCES] || {};
-      this.downloader.uiMode = this.normalizeUIMode(prefs.uiMode);
+      const specificMode = prefs[this.getUIModePreferenceKey()];
+      this.downloader.uiMode = this.normalizeUIMode(specificMode ?? prefs[CONFIG.UI_MODE_PREFERENCE_KEYS.DEFAULT]);
     } catch (error) {
       console.error('FitGirl Downloader: Failed to load ui mode preference', error);
       this.downloader.uiMode = this.normalizeUIMode(CONFIG.DEFAULT_UI_MODE);
@@ -93,7 +104,7 @@ class FitGirlPageUIManager {
       return;
     }
 
-    if (this.isFitGirlPage()) {
+    if (this.isFitGirlPage() || this.isPastePage()) {
       if (this.downloader.hasMainUI()) {
         this.downloader.initialized = true;
         return;
@@ -123,7 +134,11 @@ class FitGirlPageUIManager {
   }
 
   isFitGirlPage() {
-    return window.location.hostname.includes('fitgirl-repacks.site');
+    return window.location.hostname === CONFIG.PATTERNS.FITGIRL_SITE;
+  }
+
+  isPastePage() {
+    return window.location.hostname === 'paste.fitgirl-repacks.site';
   }
 
   isFuckingFastPage() {
@@ -189,6 +204,10 @@ class FitGirlPageUIManager {
   }
 
   findDownloadSection() {
+    if (this.downloader.fitGirlSection) {
+      return this.downloader.fitGirlSection;
+    }
+
     if (this.isFitGirlPage()) {
       const link = document.querySelector(
         '.su-spoiler.dlinks .su-spoiler-content a[href*="fuckingfast.co"]'
@@ -367,23 +386,48 @@ class FitGirlPageUIManager {
   }
 
   addDirectDownloadButton() {
-    const button = document.createElement('button');
-    button.className = 'fg-float-btn';
-    button.innerHTML = this.icon('download', 'fg-icon-sm') + ' Send to downloader';
-    button.addEventListener('click', () => {
-      this.downloader.initiateDownload(window.location.href, window.location.href);
-    });
-    document.body.appendChild(button);
+    this.addFuckingFastActionButton(
+      this.icon('download', 'fg-icon-sm') + ' Send to downloader',
+      () => {
+        this.downloader.initiateDownload(window.location.href, window.location.href);
+      }
+    );
   }
 
   addExtractButton() {
+    this.addFuckingFastActionButton(
+      this.icon('external', 'fg-icon-sm') + ' Extract &amp; download',
+      () => this.triggerPageDownload()
+    );
+  }
+
+  addFuckingFastActionButton(content, onClick) {
+    if (document.querySelector('.fg-fuckingfast-action-btn')) {
+      return;
+    }
+
     const button = document.createElement('button');
-    button.className = 'fg-float-btn';
-    button.innerHTML = this.icon('external', 'fg-icon-sm') + ' Extract &amp; download';
-    button.addEventListener('click', () => {
-      this.triggerPageDownload();
-    });
-    document.body.appendChild(button);
+    const isInline = !this.isModalMode();
+    button.type = 'button';
+    button.className = isInline
+      ? 'fg-btn fg-btn-primary fg-fuckingfast-action-btn fg-fuckingfast-inline-action'
+      : 'fg-float-btn fg-fuckingfast-action-btn';
+    button.innerHTML = content;
+    button.addEventListener('click', onClick);
+
+    if (!isInline) {
+      document.body.appendChild(button);
+      return;
+    }
+
+    const nativeAction = document.querySelector('a.link-button, button.link-button');
+    if (nativeAction) {
+      nativeAction.insertAdjacentElement('afterend', button);
+      return;
+    }
+
+    const contentContainer = document.querySelector('main, .container') || document.body;
+    contentContainer.appendChild(button);
   }
 
   /**

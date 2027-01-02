@@ -40,10 +40,10 @@ class FitGirlOriginalLinksModal {
 
     this.closeOriginalLinksModal();
 
-    const fitgirlDownloadSection = this.downloader.isFitGirlPage()
+    const fitgirlDownloadSection = this.downloader.isFitGirlPage() || this.downloader.isPastePage()
       ? this.downloader.findDownloadSection()
       : null;
-    if (fitgirlDownloadSection?.classList.contains('su-spoiler-content')) {
+    if (fitgirlDownloadSection) {
       fitgirlDownloadSection.classList.add('fg-original-links-hidden');
       this.originalLinksHidden = true;
       this.updateOriginalLinksButtonText();
@@ -79,7 +79,7 @@ class FitGirlOriginalLinksModal {
   getOriginalDownloadLinks() {
     const links = [];
     const seenUrls = new Set();
-    const linkScope = this.downloader.isFitGirlPage()
+    const linkScope = this.downloader.isFitGirlPage() || this.downloader.isPastePage()
       ? this.downloader.findDownloadSection() || document
       : document;
 

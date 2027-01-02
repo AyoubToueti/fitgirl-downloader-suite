@@ -52,7 +52,8 @@ class FitGirlMutationHandler {
   }
 
   handleMutations(mutations) {
-    if (this.downloader.isFitGirlPage() && this.downloader.hasMainUI()) {
+    const isDownloadListPage = this.downloader.isFitGirlPage() || this.downloader.isPastePage();
+    if (isDownloadListPage && this.downloader.hasMainUI()) {
       return;
     }
 
@@ -65,7 +66,7 @@ class FitGirlMutationHandler {
             node.id === 'plaintext'
           )) {
             console.log('FitGirl Downloader: New download content detected');
-            if (!this.downloader.isFitGirlPage() || !this.downloader.hasMainUI()) {
+            if (!isDownloadListPage || !this.downloader.hasMainUI()) {
               this.downloader.tryInitialize();
             }
             return;

@@ -273,7 +273,7 @@ class FitGirlLinkListManager {
     const uniqueUrls = new Set();
     const links = [];
 
-    const linkScope = this.downloader.isFitGirlPage()
+    const linkScope = this.downloader.isFitGirlPage() || this.downloader.isPastePage()
       ? this.downloader.findDownloadSection() || document
       : document;
     const linkElements = linkScope.querySelectorAll('a[href*="fuckingfast.co"]');

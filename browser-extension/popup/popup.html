@@ -79,19 +79,34 @@
       </div>
     </div>
 
-    <section class="popup-settings">
-      <div class="settings-title">Rendering mode</div>
+    <section class="popup-settings" id="fitgirl-ui-settings" hidden>
+      <div class="settings-title">FitGirl main site UI</div>
       <div class="settings-group">
-        <label class="ui-mode-option" for="ui-mode-modal">
-          <input type="radio" id="ui-mode-modal" name="ui-mode" value="modal">
+        <label class="ui-mode-option" for="fitgirl-ui-mode-modal">
+          <input type="radio" id="fitgirl-ui-mode-modal" name="fitgirl-ui-mode" value="modal">
           <span>Button UI (opens modal)</span>
         </label>
-        <label class="ui-mode-option" for="ui-mode-inline">
-          <input type="radio" id="ui-mode-inline" name="ui-mode" value="inline">
+        <label class="ui-mode-option" for="fitgirl-ui-mode-inline">
+          <input type="radio" id="fitgirl-ui-mode-inline" name="fitgirl-ui-mode" value="inline">
           <span>Inline UI (replaces link list)</span>
         </label>
       </div>
-      <p class="settings-hint" id="ui-mode-status">Button UI adds a launcher to the direct-links spoiler; Inline UI replaces its link list.</p>
+      <p class="settings-hint" id="fitgirl-ui-mode-status">Choose how the downloader appears in each game spoiler.</p>
+    </section>
+
+    <section class="popup-settings" id="fuckingfast-ui-settings" hidden>
+      <div class="settings-title">Fuckingfast / Paste UI</div>
+      <div class="settings-group">
+        <label class="ui-mode-option" for="fuckingfast-ui-mode-modal">
+          <input type="radio" id="fuckingfast-ui-mode-modal" name="fuckingfast-ui-mode" value="modal">
+          <span>Button UI (floating action)</span>
+        </label>
+        <label class="ui-mode-option" for="fuckingfast-ui-mode-inline">
+          <input type="radio" id="fuckingfast-ui-mode-inline" name="fuckingfast-ui-mode" value="inline">
+          <span>Inline UI (next to page download control)</span>
+        </label>
+      </div>
+      <p class="settings-hint" id="fuckingfast-ui-mode-status">Controls fuckingfast.co and paste pages listing its links.</p>
     </section>
 
     <section class="popup-settings">

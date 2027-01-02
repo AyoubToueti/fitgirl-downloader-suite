@@ -1058,6 +1058,11 @@ body.fg-links-modal-open {
 
 /* ---------- Floating (fuckingfast) button ---------- */
 
+.fg-fuckingfast-inline-action {
+  margin: 8px 0 8px 8px;
+  vertical-align: middle;
+}
+
 .fg-float-btn {
   position: fixed;
   top: 50%;

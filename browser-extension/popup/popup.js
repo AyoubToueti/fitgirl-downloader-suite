@@ -81,10 +81,16 @@ function cacheElements() {
     closeFailedList: document.getElementById('close-failed-list'),
     statusMessage: document.getElementById('status-message'),
     lastUpdated: document.getElementById('last-updated'),
-    uiModeModal: document.getElementById('ui-mode-modal'),
-    uiModeInline: document.getElementById('ui-mode-inline'),
-    uiModeStatus: document.getElementById('ui-mode-status'),
-    uiModeInputs: Array.from(document.querySelectorAll('input[name="ui-mode"]')),
+    fitgirlUiSettings: document.getElementById('fitgirl-ui-settings'),
+    fitgirlUiModeModal: document.getElementById('fitgirl-ui-mode-modal'),
+    fitgirlUiModeInline: document.getElementById('fitgirl-ui-mode-inline'),
+    fitgirlUiModeStatus: document.getElementById('fitgirl-ui-mode-status'),
+    fitgirlUiModeInputs: Array.from(document.querySelectorAll('input[name="fitgirl-ui-mode"]')),
+    fuckingfastUiSettings: document.getElementById('fuckingfast-ui-settings'),
+    fuckingfastUiModeModal: document.getElementById('fuckingfast-ui-mode-modal'),
+    fuckingfastUiModeInline: document.getElementById('fuckingfast-ui-mode-inline'),
+    fuckingfastUiModeStatus: document.getElementById('fuckingfast-ui-mode-status'),
+    fuckingfastUiModeInputs: Array.from(document.querySelectorAll('input[name="fuckingfast-ui-mode"]')),
     dlMethodNative: document.getElementById('dl-method-native'),
     dlMethodApi: document.getElementById('dl-method-api'),
     dlMethodStatus: document.getElementById('dl-method-status'),
@@ -122,6 +128,12 @@ const UI_MODES = {
 
 const DEFAULT_UI_MODE = (typeof CONFIG !== 'undefined' && CONFIG.DEFAULT_UI_MODE) || UI_MODES.MODAL;
 
+const UI_MODE_PREFERENCE_KEYS = (typeof CONFIG !== 'undefined' && CONFIG.UI_MODE_PREFERENCE_KEYS) || {
+  DEFAULT: 'uiMode',
+  FITGIRL: 'fitgirlUiMode',
+  FUCKINGFAST: 'fuckingfastUiMode'
+};
+
 const DOWNLOAD_METHODS = {
   NATIVE: (typeof CONFIG !== 'undefined' && CONFIG.DOWNLOAD_METHODS?.NATIVE) || 'native',
   API: (typeof CONFIG !== 'undefined' && CONFIG.DOWNLOAD_METHODS?.API) || 'api'
@@ -142,6 +154,7 @@ async function init() {
     loadStats(),
     checkPauseState(),
     loadUIModePreference(),
+    showUIModeControlsForActiveTab(),
     loadDownloadMethodPreference(),
     loadHostThemePreference(),
     loadUpdateState()
@@ -337,14 +350,19 @@ function bindEventHandlers() {
   elements.clearLogsBtn.dataset.bound = 'true';
 
   // UI mode controls
-  elements.uiModeInputs.forEach((input) => {
-    if (input.dataset.bound) return;
-    input.addEventListener('change', (event) => {
-      if (event.target.checked) {
-        saveUIModePreference(event.target.value);
-      }
+  [
+    { inputs: elements.fitgirlUiModeInputs, site: 'fitgirl' },
+    { inputs: elements.fuckingfastUiModeInputs, site: 'fuckingfast' }
+  ].forEach(({ inputs, site }) => {
+    inputs.forEach((input) => {
+      if (input.dataset.bound) return;
+      input.addEventListener('change', (event) => {
+        if (event.target.checked) {
+          saveUIModePreference(site, event.target.value);
+        }
+      });
+      input.dataset.bound = 'true';
     });
-    input.dataset.bound = 'true';
   });
 
   // Download delivery controls
@@ -380,18 +398,44 @@ function bindEventHandlers() {
   }
 }
 
+async function showUIModeControlsForActiveTab() {
+  try {
+    const tabs = await browserAPI.tabs.query({ active: true, currentWindow: true });
+    const activeUrl = tabs?.[0]?.url;
+    const hostname = activeUrl ? new URL(activeUrl).hostname : '';
+    const isFitGirl = hostname === 'fitgirl-repacks.site';
+    const isFuckingFast = hostname === 'fuckingfast.co' ||
+      hostname.endsWith('.fuckingfast.co') ||
+      hostname === 'paste.fitgirl-repacks.site';
+
+    if (elements.fitgirlUiSettings) {
+      elements.fitgirlUiSettings.hidden = !isFitGirl;
+    }
+    if (elements.fuckingfastUiSettings) {
+      elements.fuckingfastUiSettings.hidden = !isFuckingFast;
+    }
+  } catch (error) {
+    console.error('Error detecting active site for UI settings:', error);
+    if (elements.fitgirlUiSettings) elements.fitgirlUiSettings.hidden = true;
+    if (elements.fuckingfastUiSettings) elements.fuckingfastUiSettings.hidden = true;
+  }
+}
+
 function normalizeUIMode(mode) {
   if (mode === UI_MODES.INLINE) return UI_MODES.INLINE;
   return UI_MODES.MODAL;
 }
 
-function applyUIModeToUI(mode) {
+function applyUIModeToUI(site, mode) {
   const normalized = normalizeUIMode(mode);
-  if (elements.uiModeModal) {
-    elements.uiModeModal.checked = normalized === UI_MODES.MODAL;
+  const isFitGirl = site === 'fitgirl';
+  const modalInput = isFitGirl ? elements.fitgirlUiModeModal : elements.fuckingfastUiModeModal;
+  const inlineInput = isFitGirl ? elements.fitgirlUiModeInline : elements.fuckingfastUiModeInline;
+  if (modalInput) {
+    modalInput.checked = normalized === UI_MODES.MODAL;
   }
-  if (elements.uiModeInline) {
-    elements.uiModeInline.checked = normalized === UI_MODES.INLINE;
+  if (inlineInput) {
+    inlineInput.checked = normalized === UI_MODES.INLINE;
   }
 }
 
@@ -426,9 +470,9 @@ async function setStorageViaBackground(data) {
 async function loadUIModePreference() {
   const storage = await getStorageViaBackground([STORAGE_KEYS.USER_PREFERENCES]);
   const prefs = storage[STORAGE_KEYS.USER_PREFERENCES] || {};
-  const mode = normalizeUIMode(prefs.uiMode);
-
-  applyUIModeToUI(mode);
+  const defaultMode = prefs[UI_MODE_PREFERENCE_KEYS.DEFAULT] ?? DEFAULT_UI_MODE;
+  applyUIModeToUI('fitgirl', prefs[UI_MODE_PREFERENCE_KEYS.FITGIRL] ?? defaultMode);
+  applyUIModeToUI('fuckingfast', prefs[UI_MODE_PREFERENCE_KEYS.FUCKINGFAST] ?? defaultMode);
 }
 
 function normalizeDownloadMethod(method) {
@@ -529,7 +573,7 @@ async function saveDownloadMethodPreference(method) {
   }
 }
 
-async function reloadActiveTabAfterModeSwitch() {
+async function reloadSiteTabsAfterModeSwitch(site) {
   if (!browserAPI.tabs?.query || !browserAPI.tabs.reload) {
     return false;
   }
@@ -537,52 +581,78 @@ async function reloadActiveTabAfterModeSwitch() {
   try {
     // Promise-based on both engines. Callback style would never settle in
     // Firefox, hanging the saveUIModePreference() await below.
-    const tabs = await browserAPI.tabs.query({ active: true, currentWindow: true });
-    const activeTab = tabs?.[0];
-    if (activeTab?.id === undefined) {
-      return false;
+    const urlPatterns = site === 'fitgirl'
+      ? ['https://fitgirl-repacks.site/*']
+      : [
+          'https://fuckingfast.co/*',
+          'https://*.fuckingfast.co/*',
+          'https://paste.fitgirl-repacks.site/*'
+        ];
+    const tabs = await browserAPI.tabs.query({ url: urlPatterns });
+    const targetTabs = (tabs || []).filter((tab) => tab.id !== undefined);
+    if (targetTabs.length === 0) {
+      return null;
     }
 
-    await browserAPI.tabs.reload(activeTab.id, {});
-    return true;
+    const results = await Promise.allSettled(
+      targetTabs.map((tab) => browserAPI.tabs.reload(tab.id, {}))
+    );
+    const failedCount = results.filter((result) => result.status === 'rejected').length;
+    if (failedCount > 0) {
+      console.error(`Failed to reload ${failedCount} ${site} tab(s) after changing UI mode`);
+    }
+    return failedCount === 0;
   } catch (error) {
-    console.error('Error reloading active tab:', error);
+    console.error('Error reloading site tabs after UI mode change:', error);
     return false;
   }
 }
 
-async function saveUIModePreference(mode) {
+async function saveUIModePreference(site, mode) {
   const normalizedMode = normalizeUIMode(mode);
+  const preferenceKey = site === 'fitgirl'
+    ? UI_MODE_PREFERENCE_KEYS.FITGIRL
+    : UI_MODE_PREFERENCE_KEYS.FUCKINGFAST;
+  const statusElement = site === 'fitgirl'
+    ? elements.fitgirlUiModeStatus
+    : elements.fuckingfastUiModeStatus;
+  const siteLabel = site === 'fitgirl' ? 'FitGirl' : 'Fuckingfast';
+  let previousMode = DEFAULT_UI_MODE;
 
   try {
     const storage = await getStorageViaBackground([STORAGE_KEYS.USER_PREFERENCES]);
     const prefs = storage[STORAGE_KEYS.USER_PREFERENCES] || {};
+    previousMode = normalizeUIMode(
+      prefs[preferenceKey] ?? prefs[UI_MODE_PREFERENCE_KEYS.DEFAULT] ?? DEFAULT_UI_MODE
+    );
     const nextPrefs = {
       ...prefs,
-      uiMode: normalizedMode
+      [preferenceKey]: normalizedMode
     };
 
     await setStorageViaBackground({
       [STORAGE_KEYS.USER_PREFERENCES]: nextPrefs
     });
 
-    applyUIModeToUI(normalizedMode);
-    const reloaded = await reloadActiveTabAfterModeSwitch();
+    applyUIModeToUI(site, normalizedMode);
+    const reloadResult = await reloadSiteTabsAfterModeSwitch(site);
     const modeLabel = normalizedMode === UI_MODES.MODAL ? 'Button UI' : 'Inline UI';
 
-    if (elements.uiModeStatus) {
-      elements.uiModeStatus.textContent = reloaded ?
-        `Saved: ${modeLabel}. Page reloaded.` :
-        `Saved: ${modeLabel}. Reload page to apply.`;
+    if (statusElement) {
+      statusElement.textContent = reloadResult === true
+        ? `Saved: ${modeLabel}. Open ${siteLabel} tabs reloaded.`
+        : reloadResult === null
+          ? `Saved: ${modeLabel} for ${siteLabel}. Applies when you open that site.`
+          : `Saved: ${modeLabel}. Reload the ${siteLabel} page to apply.`;
     }
-    showStatus(reloaded ? 'UI mode saved and page reloaded' : 'UI mode saved', 'success');
+    showStatus(reloadResult === true ? `${siteLabel} UI mode saved and page reloaded` : `${siteLabel} UI mode saved`, 'success');
   } catch (error) {
     console.error('Error saving ui mode:', error);
-    applyUIModeToUI(DEFAULT_UI_MODE);
-    if (elements.uiModeStatus) {
-      elements.uiModeStatus.textContent = 'Failed to save mode. Try again.';
+    applyUIModeToUI(site, previousMode);
+    if (statusElement) {
+      statusElement.textContent = 'Failed to save mode. Try again.';
     }
-    showStatus('Failed to save UI mode', 'error');
+    showStatus(`Failed to save ${siteLabel} UI mode`, 'error');
   }
 }
 

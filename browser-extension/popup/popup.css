@@ -417,6 +417,10 @@ body {
   background: var(--surface-2);
 }
 
+.popup-settings[hidden] {
+  display: none;
+}
+
 .settings-title {
   font-size: var(--fs-sm);
   font-weight: 600;

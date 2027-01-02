@@ -28,8 +28,17 @@ class FitGirlModalUI {
 
     let button = this.triggerButton;
 
-    if (!button || !document.body.contains(button)) {
+    if ((!button || !document.body.contains(button)) && !this.downloader.fitGirlSection) {
       button = document.querySelector('.fg-ui-trigger-btn');
+    } else if (!button || !document.body.contains(button)) {
+      button = null;
+    }
+
+    const spoilerTitle = this.downloader.findDownloadSection()
+      ?.closest('.su-spoiler')
+      ?.querySelector('.su-spoiler-title');
+    if (!button && spoilerTitle) {
+      button = spoilerTitle.querySelector('.fg-ui-trigger-btn');
     }
 
     if (!button) {
@@ -44,8 +53,6 @@ class FitGirlModalUI {
       });
     }
 
-    const downloadSection = this.downloader.findDownloadSection();
-    const spoilerTitle = downloadSection?.closest('.su-spoiler')?.querySelector('.su-spoiler-title');
     const heading = spoilerTitle || document.querySelector('h2#downloadlinks');
     if (heading) {
       const isSpoilerTitle = heading.classList.contains('su-spoiler-title');
