@@ -2,6 +2,18 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
+## [0.4.6] - 2027-01-02
+
+### Added
+
+- **Per-site UI preferences.** Choose Button UI or Inline UI independently for
+  the FitGirl main site and fuckingfast.co. Paste pages listing fuckingfast
+  links use the Fuckingfast preference. On fuckingfast.co, Inline UI places
+  the download action next to the site's own download control. Open tabs for
+  the selected site reload when its preference changes.
+- **Per-spoiler FitGirl interfaces.** Every game spoiler gets its own launcher
+  or inline panel, containing only that spoiler's links and saved selection.
+
 ## [0.4.5] - 2027-01-02
 
 ### Added
