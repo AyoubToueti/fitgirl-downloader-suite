@@ -92,13 +92,16 @@ between the popup and the in-page panel. See [Themes](#themes).
 
 ### Rendering modes
 
-- **Button UI** (default): a launcher in the FitGirl direct-links spoiler title
-  opens the panel in a centred overlay. Closes on Escape, backdrop click, or the
-  close button.
-- **Inline UI**: the panel replaces the fuckingfast link list inside that
-  spoiler.
-- Switching mode in the popup reloads the active tab so the change applies at
-  once.
+- **Button UI** (default): every main-site FitGirl game spoiler gets a
+  launcher in its title. Each launcher opens a panel containing only that
+  spoiler's links. Closes on Escape, backdrop click, or the close button.
+- **Inline UI**: each main-site game spoiler's panel replaces only its own
+  fuckingfast link list. Paste pages listing fuckingfast links use the
+  Fuckingfast UI preference.
+- FitGirl main-site and fuckingfast.co modes are independent. Changing a
+  setting reloads open tabs for that site. Existing users' saved mode is used
+  as the fallback for both sites. The popup shows only the mode control for
+  the active supported site.
 
 ### Original links overlay
 
@@ -112,7 +115,8 @@ close it with the close button, a backdrop click, or Escape.
 - Live progress bar when a run is active.
 - Pause indicator with a Resume button that jumps back to the paused page.
 - Retry all failed, view the failed list with error messages, and clear logs.
-- Rendering mode and download delivery preferences.
+- Independent FitGirl and fuckingfast.co/Paste rendering modes, plus download
+  delivery preferences.
 - Theme toggle.
 
 ### fuckingfast.co pages
@@ -182,8 +186,8 @@ older versions of either browser refuse the combined form.
 
 2. Wait for the extension to detect the links (it retries for a few seconds).
 
-3. In Button UI mode, click **Open downloader** in the direct-links spoiler
-   title. In Inline UI mode the panel replaces the links in the spoiler body.
+3. In Button UI mode, click **Open downloader** in the game spoiler you want.
+   In Inline UI mode each spoiler gets a panel for its own links.
 
 ### A typical run
 
@@ -349,8 +353,7 @@ before any `content/` module, and `content-script.js` loads last.
 
 - The page may not contain recognisable download links, or it loaded before the
   extension did. Reload the page.
-- In Button UI mode, look for the **Open downloader** button in the
-  direct-links spoiler title.
+- In Button UI mode, look for **Open downloader** in the game spoiler title.
 
 ### Downloads do not start
 
