@@ -568,11 +568,12 @@ async function saveUIModePreference(mode) {
 
     applyUIModeToUI(normalizedMode);
     const reloaded = await reloadActiveTabAfterModeSwitch();
+    const modeLabel = normalizedMode === UI_MODES.MODAL ? 'Button UI' : 'Inline UI';
 
     if (elements.uiModeStatus) {
       elements.uiModeStatus.textContent = reloaded ?
-        `Saved: ${normalizedMode === UI_MODES.MODAL ? 'Modal UI' : 'Inline UI'}. Page reloaded.` :
-        `Saved: ${normalizedMode === UI_MODES.MODAL ? 'Modal UI' : 'Inline UI'}. Reload page to apply.`;
+        `Saved: ${modeLabel}. Page reloaded.` :
+        `Saved: ${modeLabel}. Reload page to apply.`;
     }
     showStatus(reloaded ? 'UI mode saved and page reloaded' : 'UI mode saved', 'success');
   } catch (error) {

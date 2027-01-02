@@ -189,6 +189,16 @@ class FitGirlPageUIManager {
   }
 
   findDownloadSection() {
+    if (this.isFitGirlPage()) {
+      const link = document.querySelector(
+        '.su-spoiler.dlinks .su-spoiler-content a[href*="fuckingfast.co"]'
+      );
+      const spoilerContent = link?.closest('.su-spoiler-content');
+      if (spoilerContent) {
+        return spoilerContent;
+      }
+    }
+
     const selectors = [
       'textarea[readonly]',
       'textarea#plaintext',
@@ -220,6 +230,9 @@ class FitGirlPageUIManager {
     const uiContainer = document.createElement('div');
     uiContainer.className = 'fg-download-ui';
     const isModalMode = this.isModalMode();
+    if (this.isFitGirlPage() && container.classList?.contains('su-spoiler-content')) {
+      uiContainer.classList.add('fg-inline-fitgirl-ui');
+    }
     const ico = this.icon.bind(this);
     uiContainer.innerHTML = `
       <div class="fg-header">

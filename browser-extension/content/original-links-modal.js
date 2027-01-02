@@ -40,6 +40,16 @@ class FitGirlOriginalLinksModal {
 
     this.closeOriginalLinksModal();
 
+    const fitgirlDownloadSection = this.downloader.isFitGirlPage()
+      ? this.downloader.findDownloadSection()
+      : null;
+    if (fitgirlDownloadSection?.classList.contains('su-spoiler-content')) {
+      fitgirlDownloadSection.classList.add('fg-original-links-hidden');
+      this.originalLinksHidden = true;
+      this.updateOriginalLinksButtonText();
+      return;
+    }
+
     document.querySelectorAll('textarea[readonly], textarea#plaintext, pre:has(a[href*="fuckingfast.co"]), article:has(a[href*="fuckingfast.co"])').forEach((el) => {
       el.style.display = 'none';
     });
@@ -69,8 +79,11 @@ class FitGirlOriginalLinksModal {
   getOriginalDownloadLinks() {
     const links = [];
     const seenUrls = new Set();
+    const linkScope = this.downloader.isFitGirlPage()
+      ? this.downloader.findDownloadSection() || document
+      : document;
 
-    document.querySelectorAll('a[href*="fuckingfast.co"]').forEach((anchor) => {
+    linkScope.querySelectorAll('a[href*="fuckingfast.co"]').forEach((anchor) => {
       const url = anchor.href;
       if (!url || seenUrls.has(url)) return;
 

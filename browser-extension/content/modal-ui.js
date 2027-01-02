@@ -37,22 +37,34 @@ class FitGirlModalUI {
       button.className = 'fg-ui-trigger-btn';
       button.type = 'button';
       button.innerHTML = this.icon('download', 'fg-icon-sm') + ' Open downloader';
-      button.addEventListener('click', () => this.open());
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.open();
+      });
     }
 
-    const heading = document.querySelector('h2#downloadlinks');
+    const downloadSection = this.downloader.findDownloadSection();
+    const spoilerTitle = downloadSection?.closest('.su-spoiler')?.querySelector('.su-spoiler-title');
+    const heading = spoilerTitle || document.querySelector('h2#downloadlinks');
     if (heading) {
-      heading.classList.add('fg-downloadlinks-heading');
+      const isSpoilerTitle = heading.classList.contains('su-spoiler-title');
+      heading.classList.toggle('fg-has-ui-trigger', isSpoilerTitle);
+      if (!isSpoilerTitle) {
+        heading.classList.add('fg-downloadlinks-heading');
+      }
       if (button.parentElement !== heading) {
         heading.appendChild(button);
       }
       button.classList.remove('fg-ui-trigger-floating');
-      button.classList.add('fg-ui-trigger-inline');
+      button.classList.toggle('fg-ui-trigger-spoiler', isSpoilerTitle);
+      button.classList.toggle('fg-ui-trigger-inline', !isSpoilerTitle);
     } else {
       if (button.parentElement !== document.body) {
         document.body.appendChild(button);
       }
       button.classList.remove('fg-ui-trigger-inline');
+      button.classList.remove('fg-ui-trigger-spoiler');
       button.classList.add('fg-ui-trigger-floating');
     }
 

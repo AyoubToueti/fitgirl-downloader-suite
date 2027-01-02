@@ -466,25 +466,13 @@
   border-color: var(--fg-host-accent-hover);
 }
 
-:root[data-fg-host="dark"] button,
-:root[data-fg-host="dark"] .button,
-:root[data-fg-host="dark"] input[type="button"],
-:root[data-fg-host="dark"] input[type="reset"],
-:root[data-fg-host="dark"] input[type="submit"] {
+/* Keep extension controls on their own shared palette, not the host green. */
+:root[data-fg-host="dark"] :is(button, .button, input[type="button"], input[type="reset"], input[type="submit"]):not(.fg-download-ui *):not(.fg-ui-modal *):not(.fg-links-modal *):not(.fg-dialog *):not(.fg-resume-banner *):not(.fg-ui-trigger-btn) {
   background-color: var(--fg-host-accent);
   color: #ffffff;
 }
 
-:root[data-fg-host="dark"] button:hover,
-:root[data-fg-host="dark"] button:focus,
-:root[data-fg-host="dark"] .button:hover,
-:root[data-fg-host="dark"] .button:focus,
-:root[data-fg-host="dark"] input[type="button"]:hover,
-:root[data-fg-host="dark"] input[type="button"]:focus,
-:root[data-fg-host="dark"] input[type="reset"]:hover,
-:root[data-fg-host="dark"] input[type="reset"]:focus,
-:root[data-fg-host="dark"] input[type="submit"]:hover,
-:root[data-fg-host="dark"] input[type="submit"]:focus {
+:root[data-fg-host="dark"] :is(button, .button, input[type="button"], input[type="reset"], input[type="submit"]):not(.fg-download-ui *):not(.fg-ui-modal *):not(.fg-links-modal *):not(.fg-dialog *):not(.fg-resume-banner *):not(.fg-ui-trigger-btn):is(:hover, :focus) {
   background-color: var(--fg-host-accent-hover);
   color: #ffffff;
 }
