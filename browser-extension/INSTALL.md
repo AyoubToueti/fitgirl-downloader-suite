@@ -23,8 +23,8 @@ no package manager; the `browser-extension` folder is the extension.
    so the popup is one click away.
 
 5. Open a FitGirl Repacks page that lists fuckingfast.co links. In the default
-   modal mode, an **Open downloader** button appears next to the page's download
-   heading.
+   Button UI mode, an **Open downloader** button appears in the direct-links
+   spoiler title.
 
 ### Updating a Chrome install
 
@@ -91,8 +91,8 @@ folder are present.
 
 On a FitGirl Repacks page with download links:
 
-1. The panel opens from the heading button in modal mode, or is already on the
-   page in inline mode.
+1. The panel opens from the direct-links spoiler title in Button UI mode, or
+   replaces the spoiler's link list in Inline UI mode.
 
 2. File rows are listed with a **Pending** status.
 

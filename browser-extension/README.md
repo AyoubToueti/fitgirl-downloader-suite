@@ -52,8 +52,11 @@ gradients, no decorative shadows outside overlays.
 - **Calculate sizes** probes every file whose size is not already known.
   Files already resolved are skipped; entries previously marked unknown are
   re-probed, so clicking again recovers from a transient failure.
-- Per-file size cell, a scan progress line, and a package summary that groups
-  files by repack part and totals the known sizes.
+- Sizes are also saved automatically from browser download metadata or the
+  existing Native preflight response when the server provides them; this does
+  not add a separate size request.
+- Per-file size cell, a scan progress line, and a download summary with the
+  total file count and known-size totals.
 
 ### Status indicators
 
@@ -89,10 +92,11 @@ between the popup and the in-page panel. See [Themes](#themes).
 
 ### Rendering modes
 
-- **Modal UI** (default): a trigger button next to the page's download heading
+- **Button UI** (default): a launcher in the FitGirl direct-links spoiler title
   opens the panel in a centred overlay. Closes on Escape, backdrop click, or the
   close button.
-- **Inline UI**: the panel is rendered directly above the download section.
+- **Inline UI**: the panel replaces the fuckingfast link list inside that
+  spoiler.
 - Switching mode in the popup reloads the active tab so the change applies at
   once.
 
@@ -178,8 +182,8 @@ older versions of either browser refuse the combined form.
 
 2. Wait for the extension to detect the links (it retries for a few seconds).
 
-3. In modal mode, click **Open downloader** next to the download heading. In
-   inline mode the panel is already on the page.
+3. In Button UI mode, click **Open downloader** in the direct-links spoiler
+   title. In Inline UI mode the panel replaces the links in the spoiler body.
 
 ### A typical run
 
@@ -345,8 +349,8 @@ before any `content/` module, and `content-script.js` loads last.
 
 - The page may not contain recognisable download links, or it loaded before the
   extension did. Reload the page.
-- In modal mode, look for the **Open downloader** button next to the download
-  heading.
+- In Button UI mode, look for the **Open downloader** button in the
+  direct-links spoiler title.
 
 ### Downloads do not start
 
