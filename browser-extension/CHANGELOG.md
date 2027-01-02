@@ -2,6 +2,25 @@
 
 All notable changes to the FitGirl FDM Downloader Extension will be documented in this file.
 
+## [0.4.5] - 2027-01-02
+
+### Added
+
+- **FitGirl spoiler integration.** Button UI now launches from the
+  direct-links spoiler title, while Inline UI replaces the fuckingfast links
+  in the spoiler body. Optional files are included, and the summary shows
+  overall file and known-size totals.
+- **Automatic file-size capture.** Sizes are saved from browser download
+  metadata or the existing Native preflight response when the server provides
+  them, without a separate size request.
+
+### Fixed
+
+- File-row hover actions no longer leave blank Size and Status columns when a
+  row has no action button to show.
+- Extension controls keep their own button styling on FitGirl pages instead of
+  inheriting the host site's button colours.
+
 ## [0.4.4] - 2027-01-01
 
 ### Fixed
